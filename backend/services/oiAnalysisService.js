@@ -34,8 +34,8 @@ const analyzeOI = (optionChain, underlyingPrice) => {
   const totalPEVolume = peData.reduce((sum, d) => sum + (parseInt(d.volume) || 0), 0);
 
   // Put Call Ratio (OI-based)
-  const pcrOI = totalCEOI > 0 ? (totalPEOI / totalCEOI).toFixed(2) : 0;
-  const pcrVolume = totalCEVolume > 0 ? (totalPEVolume / totalCEVolume).toFixed(2) : 0;
+  const pcrOI = totalCEOI > 0 ? (totalPEOI / totalCEOI).toFixed(3) : 0;
+  const pcrVolume = totalCEVolume > 0 ? (totalPEVolume / totalCEVolume).toFixed(3) : 0;
 
   // Max OI strikes
   const maxOISTrikeCE = ceData.reduce((max, d) =>
@@ -353,7 +353,7 @@ const analyzeATMConcentration = (data, underlyingPrice) => {
     ceOI,
     peOI,
     totalOI: ceOI + peOI,
-    pcr: ceOI > 0 ? (peOI / ceOI).toFixed(2) : 0,
+    pcr: ceOI > 0 ? (peOI / ceOI).toFixed(3) : 0,
   };
 };
 

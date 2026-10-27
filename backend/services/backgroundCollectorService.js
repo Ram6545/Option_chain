@@ -17,6 +17,7 @@ class BackgroundCollectorService {
     this.marketHoursOnly = process.env.COLLECTOR_FORCE !== 'true';
     this.timer = null;
     this.isCollecting = false;
+    this.lastCycleStartTime = null;
     this.getOptionChainFn = null;
     this.expiryCycleService = null;
 
@@ -133,8 +134,14 @@ class BackgroundCollectorService {
    */
   async collectCycle(triggerSource = 'SCHEDULED') {
     if (this.isCollecting) {
-      console.log(`⏳ [BackgroundCollector] Previous collection cycle still in progress, skipping tick.`);
-      return;
+      const elapsed = Date.now() - (this.lastCycleStartTime || 0);
+      if (this.lastCycleStartTime && elapsed > 45000) {
+        console.warn(`⚠️ [BackgroundCollector] Previous cycle was stuck for ${Math.round(elapsed / 1000)}s; resetting deadlock.`);
+        this.isCollecting = false;
+      } else {
+        console.log(`⏳ [BackgroundCollector] Previous collection cycle still in progress, skipping tick.`);
+        return;
+      }
     }
 
     const marketOpen = this.isMarketOpen();
@@ -148,6 +155,7 @@ class BackgroundCollectorService {
     }
 
     this.isCollecting = true;
+    this.lastCycleStartTime = Date.now();
     this.stats.lastRunTime = new Date().toISOString();
     this.stats.totalCyclesRun++;
 
@@ -164,6 +172,7 @@ class BackgroundCollectorService {
       this.stats.lastError = err.message;
     } finally {
       this.isCollecting = false;
+      this.lastCycleStartTime = null;
     }
   }
 
@@ -177,8 +186,13 @@ class BackgroundCollectorService {
         throw new Error('Collector dependencies not initialized');
       }
 
+      // Safeguard against hung promises (25s maximum timeout per symbol)
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error(`Timeout fetching ${upper} option chain after 25s`)), 25000)
+      );
+
       // Fetch live option chain
-      const chain = await this.getOptionChainFn(upper);
+      const chain = await Promise.race([this.getOptionChainFn(upper), timeoutPromise]);
       if (!chain || !chain.strikes || chain.strikes.length === 0) {
         console.warn(`⚠️ [BackgroundCollector] Empty option chain received for ${upper}`);
         return null;

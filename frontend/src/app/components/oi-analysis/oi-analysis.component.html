@@ -48,6 +48,127 @@
       </div>
     </div>
 
+    <!-- Market Signal Indicator Panel (Combined NIFTY Option Buying Signal) -->
+    <div *ngIf="marketSignal()" class="market-signal-card" [ngClass]="getIndicationClass(marketSignal()?.indication)">
+      <div class="signal-header">
+        <div class="indication-group">
+          <div class="indication-badge" [ngClass]="getIndicationClass(marketSignal()?.indication)">
+            <mat-icon class="indication-icon">{{ getIndicationIcon(marketSignal()?.indication) }}</mat-icon>
+            <span class="indication-text">{{ marketSignal()?.indication }}</span>
+          </div>
+          <div class="score-pill" [ngClass]="getScoreBadgeClass(marketSignal()?.totalScore)">
+            <span class="score-label">Signal Score:</span>
+            <span class="score-number">{{ (marketSignal()?.totalScore ?? 0) > 0 ? '+' : '' }}{{ marketSignal()?.totalScore }} / 3</span>
+          </div>
+        </div>
+
+        <div class="signal-meta">
+          <span class="freshness-tag" [class.fresh]="marketSignal()?.isDataFresh" [class.stale]="!marketSignal()?.isDataFresh">
+            <span class="status-dot"></span>
+            {{ marketSignal()?.isDataFresh ? 'Data Aligned & Fresh' : 'Stale / Incomplete Data' }}
+          </span>
+          <span class="signal-time">Updated: {{ marketSignal()?.timestamp | date:'mediumTime' }}</span>
+        </div>
+      </div>
+
+      <!-- Contributing Indicators Sub-Grid -->
+      <div class="signal-indicators-grid">
+        <!-- 1. PCR Indicator -->
+        <div class="indicator-subcard pcr-card">
+          <div class="indicator-subcard-header">
+            <span class="indicator-title">PCR (Put/Call OI)</span>
+            <span class="bias-pill"
+                  [class.bullish]="marketSignal()?.pcrSignal?.bias === 'BULLISH'"
+                  [class.bearish]="marketSignal()?.pcrSignal?.bias === 'BEARISH'"
+                  [class.neutral]="marketSignal()?.pcrSignal?.bias === 'NEUTRAL'"
+                  [class.extreme]="marketSignal()?.pcrSignal?.isExtreme">
+              {{ marketSignal()?.pcrSignal?.statusText }}
+            </span>
+          </div>
+          <div class="indicator-main-stat">
+            <span class="stat-value">{{ formatDecimal(marketSignal()?.pcrSignal?.pcr, 3) }}</span>
+            <span class="stat-score" [ngClass]="getScoreBadgeClass(marketSignal()?.pcrSignal?.score)">
+              {{ (marketSignal()?.pcrSignal?.score ?? 0) > 0 ? '+' : '' }}{{ marketSignal()?.pcrSignal?.score }}
+            </span>
+          </div>
+          <div class="indicator-details">
+            <span class="detail-label">Zones:</span>
+            <span class="detail-val">Bullish [1.10–1.30] • Bearish [0.70–0.90]</span>
+          </div>
+        </div>
+
+        <!-- 2. Advance-Decline Breadth Indicator -->
+        <div class="indicator-subcard breadth-card">
+          <div class="indicator-subcard-header">
+            <span class="indicator-title">Market Breadth (50 Stocks)</span>
+            <span class="bias-pill"
+                  [class.bullish]="marketSignal()?.breadthSignal?.bias === 'STRONG_POSITIVE' || marketSignal()?.breadthSignal?.bias === 'POSITIVE'"
+                  [class.bearish]="marketSignal()?.breadthSignal?.bias === 'STRONG_NEGATIVE' || marketSignal()?.breadthSignal?.bias === 'NEGATIVE'"
+                  [class.neutral]="marketSignal()?.breadthSignal?.bias === 'NEUTRAL'">
+              {{ marketSignal()?.breadthSignal?.statusText }}
+            </span>
+          </div>
+          <div class="indicator-main-stat">
+            <span class="stat-value" [matTooltip]="'Advance–Decline Ratio = Advances / Declines = ' + (marketSignal()?.breadthSignal?.advances || 0) + ' / ' + (marketSignal()?.breadthSignal?.declines || 0)">
+              A/D {{ formatDecimal(marketSignal()?.breadthSignal?.adRatio, 2) }}
+              <span class="ratio-proportion">({{ marketSignal()?.breadthSignal?.advances }}:{{ marketSignal()?.breadthSignal?.declines }})</span>
+            </span>
+            <span class="stat-score" [ngClass]="getScoreBadgeClass(marketSignal()?.breadthSignal?.score)">
+              {{ (marketSignal()?.breadthSignal?.score ?? 0) > 0 ? '+' : '' }}{{ marketSignal()?.breadthSignal?.score }}
+            </span>
+          </div>
+          <div class="breadth-counts">
+            <span class="count-adv">▲ {{ marketSignal()?.breadthSignal?.advances }} Adv</span>
+            <span class="count-dec">▼ {{ marketSignal()?.breadthSignal?.declines }} Dec</span>
+            <span class="count-unc">• {{ marketSignal()?.breadthSignal?.unchanged }} Unch</span>
+            <span class="net-adv" [class.pos]="(marketSignal()?.breadthSignal?.netAdvances ?? 0) > 0" [class.neg]="(marketSignal()?.breadthSignal?.netAdvances ?? 0) < 0">
+              ({{ (marketSignal()?.breadthSignal?.netAdvances ?? 0) > 0 ? '+' : '' }}{{ marketSignal()?.breadthSignal?.netAdvances }} Net)
+            </span>
+          </div>
+          <!-- Breadth Bar -->
+          <div class="breadth-bar-container">
+            <div class="breadth-bar-green" [style.width.%]="marketSignal()?.breadthSignal?.advancePercent || 0" [matTooltip]="'Advances: ' + (marketSignal()?.breadthSignal?.advancePercent || 0) + '%'"></div>
+            <div class="breadth-bar-red" [style.width.%]="100 - (marketSignal()?.breadthSignal?.advancePercent || 0)" [matTooltip]="'Declines/Unchanged: ' + (100 - (marketSignal()?.breadthSignal?.advancePercent || 0)) + '%'"></div>
+          </div>
+        </div>
+
+        <!-- 3. NIFTY Trend Confirmation Indicator -->
+        <div class="indicator-subcard trend-card">
+          <div class="indicator-subcard-header">
+            <span class="indicator-title">NIFTY Price Trend</span>
+            <span class="bias-pill"
+                  [class.bullish]="marketSignal()?.trendSignal?.trend === 'BULLISH'"
+                  [class.bearish]="marketSignal()?.trendSignal?.trend === 'BEARISH'"
+                  [class.neutral]="marketSignal()?.trendSignal?.trend === 'SIDEWAYS'">
+              {{ marketSignal()?.trendSignal?.statusText }}
+            </span>
+          </div>
+          <div class="indicator-main-stat">
+            <span class="stat-value">{{ marketSignal()?.trendSignal?.trend }}</span>
+            <span class="stat-score" [ngClass]="getScoreBadgeClass(marketSignal()?.trendSignal?.score)">
+              {{ (marketSignal()?.trendSignal?.score ?? 0) > 0 ? '+' : '' }}{{ marketSignal()?.trendSignal?.score }}
+            </span>
+          </div>
+          <div class="trend-checkpoints">
+            <span class="checkpoint-item" [class.confirmed]="marketSignal()?.trendSignal?.vwap !== null">
+              <mat-icon class="mini-icon">insights</mat-icon>
+              VWAP: ₹{{ marketSignal()?.trendSignal?.vwap ? formatDecimal(marketSignal()?.trendSignal?.vwap, 2) : 'Ref' }}
+            </span>
+            <span class="checkpoint-item">
+              <mat-icon class="mini-icon">show_chart</mat-icon>
+              EMA: {{ marketSignal()?.trendSignal?.ema9 ? formatDecimal(marketSignal()?.trendSignal?.ema9, 1) : '-' }} / {{ marketSignal()?.trendSignal?.ema21 ? formatDecimal(marketSignal()?.trendSignal?.ema21, 1) : '-' }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rationale Box -->
+      <div class="signal-explanation">
+        <mat-icon class="info-icon">info</mat-icon>
+        <span class="explanation-text">{{ marketSignal()?.explanation }}</span>
+      </div>
+    </div>
+
     <!-- Sentiment Card -->
     <mat-card class="sentiment-card"
               [class.sentiment-bullish]="sentimentColor() === 'bullish'"
@@ -89,9 +210,9 @@
       <mat-card class="metric-card">
         <mat-card-title>Put Call Ratio (PCR)</mat-card-title>
         <mat-card-content>
-          <div class="metric-value">{{ formatDecimal(pcr()?.oi) }}</div>
+          <div class="metric-value">{{ formatDecimal(pcr()?.oi, 3) }}</div>
           <div class="metric-label">OI-based PCR</div>
-          <div class="metric-sub">Volume PCR: {{ formatDecimal(pcr()?.volume) }}</div>
+          <div class="metric-sub">Volume PCR: {{ formatDecimal(pcr()?.volume, 3) }}</div>
         </mat-card-content>
       </mat-card>
 
@@ -194,7 +315,7 @@
           </div>
           <div class="level-item">
             <span class="label">ATM PCR</span>
-            <span class="level-strike">{{ atmOIAnalysis()?.pcr }}</span>
+            <span class="level-strike">{{ formatDecimal(atmOIAnalysis()?.pcr, 3) }}</span>
           </div>
         </mat-card-content>
       </mat-card>

@@ -10,12 +10,19 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { OptionChainService } from '../../services/option-chain.service';
+import { MarketDataService } from '../../services/market-data.service';
+import { MarketSignalService } from '../../services/market-signal.service';
 import {
   OIAnalysisResponse,
   IndicesResponse,
   Sentiment,
 } from '../../models/option-chain.model';
-import { Subscription, interval } from 'rxjs';
+import {
+  MarketSignalResult,
+  MarketIndicationType,
+} from '../../models/market-signal.model';
+import { Subscription, interval, forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 
 @Component({
   selector: 'app-oi-analysis',
@@ -38,6 +45,8 @@ import { Subscription, interval } from 'rxjs';
 })
 export class OIAnalysisComponent implements OnInit, OnDestroy {
   private optionChainService = inject(OptionChainService);
+  private marketDataService = inject(MarketDataService);
+  private marketSignalService = inject(MarketSignalService);
   private snackBar = inject(MatSnackBar);
 
   // Signals
@@ -47,6 +56,7 @@ export class OIAnalysisComponent implements OnInit, OnDestroy {
   isLoading = signal<boolean>(true);
   error = signal<string | null>(null);
   autoRefreshEnabled = signal<boolean>(true);
+  marketSignal = signal<MarketSignalResult | null>(null);
 
   private refreshSubscription: Subscription | null = null;
 
@@ -124,9 +134,27 @@ export class OIAnalysisComponent implements OnInit, OnDestroy {
     this.isLoading.set(true);
     this.error.set(null);
 
-    this.optionChainService.getOIAnalysis(this.selectedSymbol()).subscribe({
-      next: (response) => {
-        this.analysisData.set(response.data);
+    const symbol = this.selectedSymbol();
+    const breadthIndex = symbol === 'BANKNIFTY' ? 'NIFTY BANK' : 'NIFTY 50';
+
+    const oi$ = this.optionChainService.getOIAnalysis(symbol);
+    const breadth$ = this.marketDataService.getMarketBreadth(breadthIndex).pipe(
+      catchError((err) => {
+        console.warn('Breadth data unavailable for signal calculation:', err);
+        return of(null);
+      })
+    );
+    const history$ = this.optionChainService.getHistoricalPrices(symbol, 50).pipe(
+      catchError((err) => {
+        console.warn('Historical price data unavailable for trend calculation:', err);
+        return of(null);
+      })
+    );
+
+    forkJoin({ oi: oi$, breadth: breadth$, history: history$ }).subscribe({
+      next: ({ oi, breadth, history }) => {
+        this.analysisData.set(oi.data);
+        this.updateMarketSignal(oi.data, breadth, history?.data);
         this.isLoading.set(false);
       },
       error: (err) => {
@@ -135,6 +163,79 @@ export class OIAnalysisComponent implements OnInit, OnDestroy {
         console.error('Error loading OI analysis:', err);
       },
     });
+  }
+
+  private updateMarketSignal(
+    oiData: OIAnalysisResponse['data'] | null,
+    breadthData: any,
+    historyData: any[] | undefined
+  ): void {
+    if (!oiData) {
+      this.marketSignal.set(null);
+      return;
+    }
+
+    // 1. PCR Bias (uses Put OI / Call OI from existing analysis)
+    const pcrVal = oiData.pcr?.oi ?? null;
+    const pcrResult = this.marketSignalService.evaluatePCR(pcrVal);
+
+    // 2. Advance-Decline Breadth (Full NIFTY 50 universe)
+    const breadthResult = this.marketSignalService.evaluateBreadth(breadthData);
+
+    // 3. Market Trend Confirmation (Spot price vs VWAP, EMA 9 vs 21, and swing structure)
+    const spot = oiData.underlyingPrice || 0;
+    const prices = historyData || [];
+    let sessionVwap: number | null = null;
+    if (prices.length > 0) {
+      const sum = prices.reduce((acc, item) => acc + (parseFloat(item.price) || 0), 0);
+      sessionVwap = Math.round((sum / prices.length) * 100) / 100;
+    }
+    const trendResult = this.marketSignalService.evaluateTrend(prices, spot, sessionVwap);
+
+    // 4. Combined Signal Engine
+    const combined = this.marketSignalService.combineSignals(
+      pcrResult,
+      breadthResult,
+      trendResult,
+      oiData.timestamp
+    );
+
+    this.marketSignal.set(combined);
+  }
+
+  getIndicationClass(indication: MarketIndicationType | undefined): string {
+    switch (indication) {
+      case 'BUY CALL BIAS':
+        return 'signal-buy-call';
+      case 'BUY PUT BIAS':
+        return 'signal-buy-put';
+      case 'WAIT':
+        return 'signal-wait';
+      case 'NO TRADE':
+      default:
+        return 'signal-no-trade';
+    }
+  }
+
+  getIndicationIcon(indication: MarketIndicationType | undefined): string {
+    switch (indication) {
+      case 'BUY CALL BIAS':
+        return 'trending_up';
+      case 'BUY PUT BIAS':
+        return 'trending_down';
+      case 'WAIT':
+        return 'hourglass_empty';
+      case 'NO TRADE':
+      default:
+        return 'block';
+    }
+  }
+
+  getScoreBadgeClass(score: number | undefined): string {
+    if (score === undefined) return 'score-neutral';
+    if (score > 0) return 'score-positive';
+    if (score < 0) return 'score-negative';
+    return 'score-neutral';
   }
 
   changeSymbol(symbol: string): void {
@@ -168,9 +269,11 @@ export class OIAnalysisComponent implements OnInit, OnDestroy {
     return new Intl.NumberFormat('en-IN').format(Math.round(num));
   }
 
-  formatDecimal(num: number | null | undefined, decimals: number = 2): string {
+  formatDecimal(num: number | string | null | undefined, decimals: number = 2): string {
     if (num === null || num === undefined) return '-';
-    return num.toFixed(decimals);
+    const val = typeof num === 'string' ? parseFloat(num) : num;
+    if (isNaN(val)) return '-';
+    return val.toFixed(decimals);
   }
 
   getSignalIcon(type: string): string {

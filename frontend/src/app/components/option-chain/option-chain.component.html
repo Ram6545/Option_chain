@@ -80,10 +80,12 @@
             </div>
             <mat-icon class="dropdown-arrow">keyboard_arrow_down</mat-icon>
           </div>
-          <mat-menu #greeksMenu="matMenu" class="custom-dropdown-menu greeks-dropdown-menu" yPosition="below" [overlapTrigger]="false">
+          <mat-menu #greeksMenu="matMenu" class="custom-dropdown-menu greeks-dropdown-menu" yPosition="below"
+            [overlapTrigger]="false">
             <!-- Master Toggle Both Sides -->
             <button mat-menu-item (click)="toggleBothSidesGreeks()">
-              <mat-icon class="menu-icon-state" [class.icon-active]="showGreeks() && showCallsGreeks() && showPutsGreeks()">
+              <mat-icon class="menu-icon-state"
+                [class.icon-active]="showGreeks() && showCallsGreeks() && showPutsGreeks()">
                 {{ (showGreeks() && showCallsGreeks() && showPutsGreeks()) ? 'check_box' : 'check_box_outline_blank' }}
               </mat-icon>
               <span class="menu-item-title font-bold">Both Sides (Show / Hide)</span>
@@ -164,39 +166,51 @@
       <!-- Right Quick Actions -->
       <div class="right-actions">
         <!-- PCR Columns Toggle Button -->
-        <button class="action-btn toggle-badge-btn" [class.active-btn]="showPCR()" (click)="togglePCR()" matTooltip="Toggle Put-Call Ratio (PCR OI & PCR Chg OI) Columns">
+        <button class="action-btn toggle-badge-btn" [class.active-btn]="showPCR()" (click)="togglePCR()"
+          matTooltip="Toggle Put-Call Ratio (PCR OI & PCR Chg OI) Columns">
           <mat-icon class="action-icon">donut_large</mat-icon>
-          <span class="action-text">PCR <span class="mini-status" [class.status-on]="showPCR()">{{ showPCR() ? 'ON' : 'OFF' }}</span></span>
+          <span class="action-text">PCR <span class="mini-status" [class.status-on]="showPCR()">{{ showPCR() ? 'ON' :
+              'OFF' }}</span></span>
         </button>
 
         <!-- Quick 5-Strike Window Filter Button -->
-        <button class="action-btn toggle-badge-btn" [class.active-btn]="strikeLimit() === 5" (click)="changeStrikeLimit(strikeLimit() === 5 ? 0 : 5)" matTooltip="Quick Toggle ±5 Strikes (11-Strike ATM Window)">
+        <button class="action-btn toggle-badge-btn" [class.active-btn]="strikeLimit() === 5"
+          (click)="changeStrikeLimit(strikeLimit() === 5 ? 0 : 5)"
+          matTooltip="Quick Toggle ±5 Strikes (11-Strike ATM Window)">
           <mat-icon class="action-icon">filter_center_focus</mat-icon>
-          <span class="action-text">±5 Strikes <span class="mini-status" [class.status-on]="strikeLimit() === 5">{{ strikeLimit() === 5 ? 'ACTIVE' : 'ALL' }}</span></span>
+          <span class="action-text">±5 Strikes <span class="mini-status" [class.status-on]="strikeLimit() === 5">{{
+              strikeLimit() === 5 ? 'ACTIVE' : 'ALL' }}</span></span>
         </button>
 
         <!-- Dedicated PCR Matrix Page Button -->
-        <button class="action-btn link-action-btn" (click)="openStrikePcr()" matTooltip="Open Dedicated 5-Strike PCR Matrix">
+        <button class="action-btn link-action-btn" (click)="openStrikePcr()"
+          matTooltip="Open Dedicated 5-Strike PCR Matrix">
           <mat-icon class="action-icon">analytics</mat-icon>
           <span class="action-text">PCR Matrix</span>
         </button>
 
         <!-- Option Greeks Toggle Button -->
-        <button class="action-btn toggle-badge-btn" [class.active-btn]="showGreeks()" [matMenuTriggerFor]="greeksMenu" matTooltip="Option Greeks Selection (Delta, Theta, Gamma, Vega)">
+        <button class="action-btn toggle-badge-btn" [class.active-btn]="showGreeks()" [matMenuTriggerFor]="greeksMenu"
+          matTooltip="Option Greeks Selection (Delta, Theta, Gamma, Vega)">
           <mat-icon class="action-icon">functions</mat-icon>
-          <span class="action-text">Greeks <span class="mini-status" [class.status-on]="showGreeks()">{{ getGreeksStatusBadge() }}</span></span>
+          <span class="action-text">Greeks <span class="mini-status" [class.status-on]="showGreeks()">{{
+              getGreeksStatusBadge() }}</span></span>
         </button>
 
         <!-- Bid/Ask Columns Toggle Button -->
-        <button class="action-btn toggle-badge-btn" [class.active-btn]="showBidAsk()" (click)="toggleBidAsk()" matTooltip="Toggle Bid & Ask Quote Columns">
+        <button class="action-btn toggle-badge-btn" [class.active-btn]="showBidAsk()" (click)="toggleBidAsk()"
+          matTooltip="Toggle Bid & Ask Quote Columns">
           <mat-icon class="action-icon">view_column</mat-icon>
-          <span class="action-text">Bid/Ask <span class="mini-status" [class.status-on]="showBidAsk()">{{ showBidAsk() ? 'ON' : 'OFF' }}</span></span>
+          <span class="action-text">Bid/Ask <span class="mini-status" [class.status-on]="showBidAsk()">{{ showBidAsk() ?
+              'ON' : 'OFF' }}</span></span>
         </button>
 
         <!-- Row Density Toggle Button (Compact for Maximum Rows / Normal / Comfortable) -->
-        <button class="action-btn toggle-badge-btn" [class.active-btn]="density() === 'compact'" (click)="toggleDensity()" matTooltip="Toggle Row Density: Compact (Show Maximum Rows) / Normal / Comfortable">
+        <button class="action-btn toggle-badge-btn" [class.active-btn]="density() === 'compact'"
+          (click)="toggleDensity()" matTooltip="Toggle Row Density: Compact (Show Maximum Rows) / Normal / Comfortable">
           <mat-icon class="action-icon">table_rows</mat-icon>
-          <span class="action-text">Density <span class="mini-status" [class.status-on]="density() === 'compact'">{{ density() === 'compact' ? 'COMPACT' : (density() | uppercase) }}</span></span>
+          <span class="action-text">Density <span class="mini-status" [class.status-on]="density() === 'compact'">{{
+              density() === 'compact' ? 'COMPACT' : (density() | uppercase) }}</span></span>
         </button>
 
         <button class="action-btn" (click)="openOIChart()" matTooltip="View OI Analysis Charts">
@@ -256,7 +270,8 @@
           </button>
           <button mat-menu-item (click)="toggleDensity()">
             <mat-icon>table_rows</mat-icon>
-            <span>Row Spacing: {{ density() | titlecase }} ({{ density() === 'compact' ? 'Max Rows' : 'Standard' }})</span>
+            <span>Row Spacing: {{ density() | titlecase }} ({{ density() === 'compact' ? 'Max Rows' : 'Standard'
+              }})</span>
           </button>
           <button mat-menu-item (click)="toggleAutoRefresh()">
             <mat-icon>{{ autoRefreshEnabled() ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
@@ -264,7 +279,8 @@
           </button>
         </mat-menu>
 
-        <button class="action-btn atm-nav-btn" (click)="scrollToATMStrike()" matTooltip="Scroll to Current ATM Strike ({{ atmStrike() }})">
+        <button class="action-btn atm-nav-btn" (click)="scrollToATMStrike()"
+          matTooltip="Scroll to Current ATM Strike ({{ atmStrike() }})">
           <mat-icon class="action-icon">my_location</mat-icon>
           <span class="action-text">ATM ({{ atmStrike() }})</span>
         </button>
@@ -302,7 +318,8 @@
 
       <div class="ticker-item">
         <span class="ticker-label link-label" (click)="openOIChart()">India Vix</span>
-        <span class="ticker-val vix-val">{{ formatDecimal(indiaVix(), 2) }} ({{ formatDecimal(indiaVixChange(), 2) }})</span>
+        <span class="ticker-val vix-val">{{ formatDecimal(indiaVix(), 2) }} ({{ formatDecimal(indiaVixChange(), 2)
+          }})</span>
       </div>
 
       <div class="ticker-item">
@@ -348,29 +365,25 @@
           <th [attr.colspan]="callsColspan()" class="group-call-header">
             <div class="group-title-with-actions">
               <span class="group-title calls-title">CALLS</span>
-              <button class="section-greek-toggle-btn"
-                      (click)="toggleCallsGreeks($event)"
-                      [class.btn-active]="showGreeks() && showCallsGreeks()"
-                      matTooltip="Show/Hide Option Greeks on Calls Side">
+              <button class="section-greek-toggle-btn" (click)="toggleCallsGreeks($event)"
+                [class.btn-active]="showGreeks() && showCallsGreeks()"
+                matTooltip="Show/Hide Option Greeks on Calls Side">
                 <mat-icon class="btn-icon">functions</mat-icon>
                 <span>Greeks: {{ (showGreeks() && showCallsGreeks()) ? 'ON' : 'OFF' }}</span>
               </button>
             </div>
           </th>
           <th class="group-strike-header">
-            <button class="both-greeks-quick-btn"
-                    (click)="toggleBothSidesGreeks($event)"
-                    [class.both-on]="showGreeks() && showCallsGreeks() && showPutsGreeks()"
-                    matTooltip="Toggle Option Greeks on Both Sides">
+            <button class="both-greeks-quick-btn" (click)="toggleBothSidesGreeks($event)"
+              [class.both-on]="showGreeks() && showCallsGreeks() && showPutsGreeks()"
+              matTooltip="Toggle Option Greeks on Both Sides">
               GREEKS: {{ (showGreeks() && showCallsGreeks() && showPutsGreeks()) ? 'BOTH ON' : 'TOGGLE' }}
             </button>
           </th>
           <th [attr.colspan]="putsColspan()" class="group-put-header">
             <div class="group-title-with-actions">
-              <button class="section-greek-toggle-btn"
-                      (click)="togglePutsGreeks($event)"
-                      [class.btn-active]="showGreeks() && showPutsGreeks()"
-                      matTooltip="Show/Hide Option Greeks on Puts Side">
+              <button class="section-greek-toggle-btn" (click)="togglePutsGreeks($event)"
+                [class.btn-active]="showGreeks() && showPutsGreeks()" matTooltip="Show/Hide Option Greeks on Puts Side">
                 <mat-icon class="btn-icon">functions</mat-icon>
                 <span>Greeks: {{ (showGreeks() && showPutsGreeks()) ? 'ON' : 'OFF' }}</span>
               </button>
@@ -393,10 +406,12 @@
             <th *ngIf="showDelta()" class="th-call th-greek" matTooltip="Call Delta">DELTA</th>
             <th *ngIf="showTheta()" class="th-call th-greek" matTooltip="Call Theta (per day)">THETA</th>
             <th *ngIf="showGamma()" class="th-call th-greek" matTooltip="Gamma">GAMMA</th>
-            <th *ngIf="showVega()" class="th-call th-greek th-greek-actionable" matTooltip="Vega (per 1% IV) - Click ✕ to Hide Calls Greeks">
+            <th *ngIf="showVega()" class="th-call th-greek th-greek-actionable"
+              matTooltip="Vega (per 1% IV) - Click ✕ to Hide Calls Greeks">
               <div class="greek-th-flex">
                 <span>VEGA</span>
-                <span class="greek-close-badge" (click)="toggleCallsGreeks($event)" matTooltip="Hide Calls Greeks">✕</span>
+                <span class="greek-close-badge" (click)="toggleCallsGreeks($event)"
+                  matTooltip="Hide Calls Greeks">✕</span>
               </div>
             </th>
           </ng-container>
@@ -431,9 +446,11 @@
 
           <!-- Puts Greeks (Optional - with in-section hide option) -->
           <ng-container *ngIf="showGreeks() && showPutsGreeks()">
-            <th *ngIf="showDelta()" class="th-put th-greek th-greek-actionable" matTooltip="Put Delta - Click ✕ to Hide Puts Greeks">
+            <th *ngIf="showDelta()" class="th-put th-greek th-greek-actionable"
+              matTooltip="Put Delta - Click ✕ to Hide Puts Greeks">
               <div class="greek-th-flex">
-                <span class="greek-close-badge" (click)="togglePutsGreeks($event)" matTooltip="Hide Puts Greeks">✕</span>
+                <span class="greek-close-badge" (click)="togglePutsGreeks($event)"
+                  matTooltip="Hide Puts Greeks">✕</span>
                 <span>DELTA</span>
               </div>
             </th>
@@ -455,37 +472,33 @@
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let strike of filteredStrikes()"
-            class="data-row"
-            [class.atm-highlight]="isATMStrike(strike.strikePrice)"
-            [attr.id]="isATMStrike(strike.strikePrice) ? 'atm-strike-row' : null">
+        <tr *ngFor="let strike of filteredStrikes()" class="data-row"
+          [class.atm-highlight]="isATMStrike(strike.strikePrice)"
+          [attr.id]="isATMStrike(strike.strikePrice) ? 'atm-strike-row' : null">
 
           <!-- CALLS SIDE -->
           <!-- 1. OI -->
-          <td class="cell-call align-center"
-              [class.itm-bg]="isITMCall(strike.strikePrice)"
-              [class.max-oi-cell]="isMaxCallOI(strike.ce?.oi)"
-              [class.max-oi-cell-2nd]="isSecondMaxCallOI(strike.ce?.oi)">
+          <td class="cell-call align-center" [class.itm-bg]="isITMCall(strike.strikePrice)"
+            [class.max-oi-cell]="isMaxCallOI(strike.ce?.oi)" [class.max-oi-cell-2nd]="isSecondMaxCallOI(strike.ce?.oi)">
             <span class="cell-val" *ngIf="strike.ce">{{ formatNumber(strike.ce?.oi) }}</span>
             <span *ngIf="!strike.ce">-</span>
           </td>
 
           <!-- 2. CHNG IN OI -->
-          <td class="cell-call align-center"
-              [class.itm-bg]="isITMCall(strike.strikePrice)"
-              [class.max-chg-cell]="isMaxCallChangeOI(strike.ce?.changeOI)"
-              [class.max-chg-cell-2nd]="isSecondMaxCallChangeOI(strike.ce?.changeOI)">
-            <span class="cell-val" *ngIf="strike.ce" [class.neg-num]="(strike.ce?.changeOI || 0) < 0" [class.pos-num]="(strike.ce?.changeOI || 0) > 0">
+          <td class="cell-call align-center" [class.itm-bg]="isITMCall(strike.strikePrice)"
+            [class.max-chg-cell]="isMaxCallChangeOI(strike.ce?.changeOI)"
+            [class.max-chg-cell-2nd]="isSecondMaxCallChangeOI(strike.ce?.changeOI)">
+            <span class="cell-val" *ngIf="strike.ce" [class.neg-num]="(strike.ce?.changeOI || 0) < 0"
+              [class.pos-num]="(strike.ce?.changeOI || 0) > 0">
               <span *ngIf="(strike.ce?.changeOI || 0) > 0">+</span>{{ formatNumber(strike.ce?.changeOI) }}
             </span>
             <span *ngIf="!strike.ce">-</span>
           </td>
 
           <!-- 3. VOLUME -->
-          <td class="cell-call align-center"
-              [class.itm-bg]="isITMCall(strike.strikePrice)"
-              [class.max-vol-cell]="isMaxCallVolume(strike.ce?.volume)"
-              [class.max-vol-cell-2nd]="isSecondMaxCallVolume(strike.ce?.volume)">
+          <td class="cell-call align-center" [class.itm-bg]="isITMCall(strike.strikePrice)"
+            [class.max-vol-cell]="isMaxCallVolume(strike.ce?.volume)"
+            [class.max-vol-cell-2nd]="isSecondMaxCallVolume(strike.ce?.volume)">
             <span class="cell-val" *ngIf="strike.ce">{{ formatNumber(strike.ce?.volume) }}</span>
             <span *ngIf="!strike.ce">-</span>
           </td>
@@ -498,20 +511,28 @@
 
           <!-- 5-8. CALLS GREEKS (Optional) -->
           <ng-container *ngIf="showGreeks() && showCallsGreeks()">
-            <td *ngIf="showDelta()" class="cell-call align-center cell-greek" [class.itm-bg]="isITMCall(strike.strikePrice)">
-              <span class="greek-val delta-val pos-greek" *ngIf="strike.ce">{{ getGreekDelta(strike.strikePrice, strike.ce, 'CE', strike.pe) }}</span>
+            <td *ngIf="showDelta()" class="cell-call align-center cell-greek"
+              [class.itm-bg]="isITMCall(strike.strikePrice)">
+              <span class="greek-val delta-val pos-greek" *ngIf="strike.ce">{{ getGreekDelta(strike.strikePrice,
+                strike.ce, 'CE', strike.pe) }}</span>
               <span *ngIf="!strike.ce">-</span>
             </td>
-            <td *ngIf="showTheta()" class="cell-call align-center cell-greek" [class.itm-bg]="isITMCall(strike.strikePrice)">
-              <span class="greek-val theta-val neg-greek" *ngIf="strike.ce">{{ getGreekTheta(strike.strikePrice, strike.ce, 'CE', strike.pe) }}</span>
+            <td *ngIf="showTheta()" class="cell-call align-center cell-greek"
+              [class.itm-bg]="isITMCall(strike.strikePrice)">
+              <span class="greek-val theta-val neg-greek" *ngIf="strike.ce">{{ getGreekTheta(strike.strikePrice,
+                strike.ce, 'CE', strike.pe) }}</span>
               <span *ngIf="!strike.ce">-</span>
             </td>
-            <td *ngIf="showGamma()" class="cell-call align-center cell-greek" [class.itm-bg]="isITMCall(strike.strikePrice)">
-              <span class="greek-val gamma-val" *ngIf="strike.ce">{{ getGreekGamma(strike.strikePrice, strike.ce, 'CE', strike.pe) }}</span>
+            <td *ngIf="showGamma()" class="cell-call align-center cell-greek"
+              [class.itm-bg]="isITMCall(strike.strikePrice)">
+              <span class="greek-val gamma-val" *ngIf="strike.ce">{{ getGreekGamma(strike.strikePrice, strike.ce, 'CE',
+                strike.pe) }}</span>
               <span *ngIf="!strike.ce">-</span>
             </td>
-            <td *ngIf="showVega()" class="cell-call align-center cell-greek" [class.itm-bg]="isITMCall(strike.strikePrice)">
-              <span class="greek-val vega-val" *ngIf="strike.ce">{{ getGreekVega(strike.strikePrice, strike.ce, 'CE', strike.pe) }}</span>
+            <td *ngIf="showVega()" class="cell-call align-center cell-greek"
+              [class.itm-bg]="isITMCall(strike.strikePrice)">
+              <span class="greek-val vega-val" *ngIf="strike.ce">{{ getGreekVega(strike.strikePrice, strike.ce, 'CE',
+                strike.pe) }}</span>
               <span *ngIf="!strike.ce">-</span>
             </td>
           </ng-container>
@@ -524,7 +545,8 @@
 
           <!-- 10. CHNG -->
           <td class="cell-call align-center" [class.itm-bg]="isITMCall(strike.strikePrice)">
-            <span class="cell-val" *ngIf="strike.ce" [class.neg-num]="(strike.ce?.change || 0) < 0" [class.pos-num]="(strike.ce?.change || 0) > 0">
+            <span class="cell-val" *ngIf="strike.ce" [class.neg-num]="(strike.ce?.change || 0) < 0"
+              [class.pos-num]="(strike.ce?.change || 0) > 0">
               {{ formatDecimal(strike.ce?.change, 2) }}
             </span>
             <span *ngIf="!strike.ce">-</span>
@@ -555,7 +577,8 @@
             <div class="strike-main-line">
               <span class="blue-link strike-link">{{ formatDecimal(strike.strikePrice, 2) }}</span>
               <span class="badge-tag atm-tag" *ngIf="isATMStrike(strike.strikePrice)">ATM</span>
-              <span class="badge-tag sr-micro-badge" *ngIf="getStrikeSRBadge(strike.strikePrice) as srBadge" [ngClass]="srBadge.badgeClass" [matTooltip]="srBadge.tooltip">{{ srBadge.compactText }}</span>
+              <span class="badge-tag sr-micro-badge" *ngIf="getStrikeSRBadge(strike.strikePrice) as srBadge"
+                [ngClass]="srBadge.badgeClass" [matTooltip]="srBadge.tooltip">{{ srBadge.compactText }}</span>
             </div>
           </td>
 
@@ -582,7 +605,8 @@
 
           <!-- CHNG -->
           <td class="cell-put align-center" [class.itm-bg]="isITMPut(strike.strikePrice)">
-            <span class="cell-val" *ngIf="strike.pe" [class.neg-num]="(strike.pe?.change || 0) < 0" [class.pos-num]="(strike.pe?.change || 0) > 0">
+            <span class="cell-val" *ngIf="strike.pe" [class.neg-num]="(strike.pe?.change || 0) < 0"
+              [class.pos-num]="(strike.pe?.change || 0) > 0">
               {{ formatDecimal(strike.pe?.change, 2) }}
             </span>
             <span *ngIf="!strike.pe">-</span>
@@ -596,20 +620,28 @@
 
           <!-- PUTS GREEKS (Optional) -->
           <ng-container *ngIf="showGreeks() && showPutsGreeks()">
-            <td *ngIf="showDelta()" class="cell-put align-center cell-greek" [class.itm-bg]="isITMPut(strike.strikePrice)">
-              <span class="greek-val delta-val neg-greek" *ngIf="strike.pe">{{ getGreekDelta(strike.strikePrice, strike.pe, 'PE', strike.ce) }}</span>
+            <td *ngIf="showDelta()" class="cell-put align-center cell-greek"
+              [class.itm-bg]="isITMPut(strike.strikePrice)">
+              <span class="greek-val delta-val neg-greek" *ngIf="strike.pe">{{ getGreekDelta(strike.strikePrice,
+                strike.pe, 'PE', strike.ce) }}</span>
               <span *ngIf="!strike.pe">-</span>
             </td>
-            <td *ngIf="showTheta()" class="cell-put align-center cell-greek" [class.itm-bg]="isITMPut(strike.strikePrice)">
-              <span class="greek-val theta-val neg-greek" *ngIf="strike.pe">{{ getGreekTheta(strike.strikePrice, strike.pe, 'PE', strike.ce) }}</span>
+            <td *ngIf="showTheta()" class="cell-put align-center cell-greek"
+              [class.itm-bg]="isITMPut(strike.strikePrice)">
+              <span class="greek-val theta-val neg-greek" *ngIf="strike.pe">{{ getGreekTheta(strike.strikePrice,
+                strike.pe, 'PE', strike.ce) }}</span>
               <span *ngIf="!strike.pe">-</span>
             </td>
-            <td *ngIf="showGamma()" class="cell-put align-center cell-greek" [class.itm-bg]="isITMPut(strike.strikePrice)">
-              <span class="greek-val gamma-val" *ngIf="strike.pe">{{ getGreekGamma(strike.strikePrice, strike.pe, 'PE', strike.ce) }}</span>
+            <td *ngIf="showGamma()" class="cell-put align-center cell-greek"
+              [class.itm-bg]="isITMPut(strike.strikePrice)">
+              <span class="greek-val gamma-val" *ngIf="strike.pe">{{ getGreekGamma(strike.strikePrice, strike.pe, 'PE',
+                strike.ce) }}</span>
               <span *ngIf="!strike.pe">-</span>
             </td>
-            <td *ngIf="showVega()" class="cell-put align-center cell-greek" [class.itm-bg]="isITMPut(strike.strikePrice)">
-              <span class="greek-val vega-val" *ngIf="strike.pe">{{ getGreekVega(strike.strikePrice, strike.pe, 'PE', strike.ce) }}</span>
+            <td *ngIf="showVega()" class="cell-put align-center cell-greek"
+              [class.itm-bg]="isITMPut(strike.strikePrice)">
+              <span class="greek-val vega-val" *ngIf="strike.pe">{{ getGreekVega(strike.strikePrice, strike.pe, 'PE',
+                strike.ce) }}</span>
               <span *ngIf="!strike.pe">-</span>
             </td>
           </ng-container>
@@ -621,30 +653,27 @@
           </td>
 
           <!-- VOLUME -->
-          <td class="cell-put align-center"
-              [class.itm-bg]="isITMPut(strike.strikePrice)"
-              [class.max-vol-cell]="isMaxPutVolume(strike.pe?.volume)"
-              [class.max-vol-cell-2nd]="isSecondMaxPutVolume(strike.pe?.volume)">
+          <td class="cell-put align-center" [class.itm-bg]="isITMPut(strike.strikePrice)"
+            [class.max-vol-cell]="isMaxPutVolume(strike.pe?.volume)"
+            [class.max-vol-cell-2nd]="isSecondMaxPutVolume(strike.pe?.volume)">
             <span class="cell-val" *ngIf="strike.pe">{{ formatNumber(strike.pe?.volume) }}</span>
             <span *ngIf="!strike.pe">-</span>
           </td>
 
           <!-- CHNG IN OI -->
-          <td class="cell-put align-center"
-              [class.itm-bg]="isITMPut(strike.strikePrice)"
-              [class.max-chg-cell]="isMaxPutChangeOI(strike.pe?.changeOI)"
-              [class.max-chg-cell-2nd]="isSecondMaxPutChangeOI(strike.pe?.changeOI)">
-            <span class="cell-val" *ngIf="strike.pe" [class.neg-num]="(strike.pe?.changeOI || 0) < 0" [class.pos-num]="(strike.pe?.changeOI || 0) > 0">
+          <td class="cell-put align-center" [class.itm-bg]="isITMPut(strike.strikePrice)"
+            [class.max-chg-cell]="isMaxPutChangeOI(strike.pe?.changeOI)"
+            [class.max-chg-cell-2nd]="isSecondMaxPutChangeOI(strike.pe?.changeOI)">
+            <span class="cell-val" *ngIf="strike.pe" [class.neg-num]="(strike.pe?.changeOI || 0) < 0"
+              [class.pos-num]="(strike.pe?.changeOI || 0) > 0">
               <span *ngIf="(strike.pe?.changeOI || 0) > 0">+</span>{{ formatNumber(strike.pe?.changeOI) }}
             </span>
             <span *ngIf="!strike.pe">-</span>
           </td>
 
           <!-- OI -->
-          <td class="cell-put align-center"
-              [class.itm-bg]="isITMPut(strike.strikePrice)"
-              [class.max-oi-cell]="isMaxPutOI(strike.pe?.oi)"
-              [class.max-oi-cell-2nd]="isSecondMaxPutOI(strike.pe?.oi)">
+          <td class="cell-put align-center" [class.itm-bg]="isITMPut(strike.strikePrice)"
+            [class.max-oi-cell]="isMaxPutOI(strike.pe?.oi)" [class.max-oi-cell-2nd]="isSecondMaxPutOI(strike.pe?.oi)">
             <span class="cell-val" *ngIf="strike.pe">{{ formatNumber(strike.pe?.oi) }}</span>
             <span *ngIf="!strike.pe">-</span>
           </td>
@@ -652,16 +681,15 @@
           <!-- PCR (OI) & PCR (CHNG IN OI) -->
           <ng-container *ngIf="showPCR()">
             <td class="cell-pcr align-center">
-              <span class="pcr-pill"
-                    [class.pcr-bullish]="getStrikePCRValue(strike.ce?.oi, strike.pe?.oi) >= 1"
-                    [class.pcr-bearish]="getStrikePCRValue(strike.ce?.oi, strike.pe?.oi) < 1 && getStrikePCRValue(strike.ce?.oi, strike.pe?.oi) > 0">
+              <span class="pcr-pill" [class.pcr-bullish]="getStrikePCRValue(strike.ce?.oi, strike.pe?.oi) >= 1"
+                [class.pcr-bearish]="getStrikePCRValue(strike.ce?.oi, strike.pe?.oi) < 1 && getStrikePCRValue(strike.ce?.oi, strike.pe?.oi) > 0">
                 {{ getStrikePCR(strike.ce?.oi, strike.pe?.oi) }}
               </span>
             </td>
             <td class="cell-pcr align-center">
               <span class="pcr-chg-val"
-                    [class.pos-num]="(getStrikeChangeOiPCRValue(strike.ce?.changeOI, strike.pe?.changeOI) || 0) > 0"
-                    [class.neg-num]="(getStrikeChangeOiPCRValue(strike.ce?.changeOI, strike.pe?.changeOI) || 0) < 0">
+                [class.pos-num]="(getStrikeChangeOiPCRValue(strike.ce?.changeOI, strike.pe?.changeOI) || 0) > 0"
+                [class.neg-num]="(getStrikeChangeOiPCRValue(strike.ce?.changeOI, strike.pe?.changeOI) || 0) < 0">
                 {{ getStrikeChangeOiPCR(strike.ce?.changeOI, strike.pe?.changeOI) }}
               </span>
             </td>
@@ -683,7 +711,8 @@
           <td class="cell-call align-center total-cell">
             <div class="agg-cell-content">
               <span class="agg-mini-label">Total CE Chg:</span>
-              <span class="total-val bold-val" [class.neg-num]="totalChangeCEOI() < 0" [class.pos-num]="totalChangeCEOI() > 0">
+              <span class="total-val bold-val" [class.neg-num]="totalChangeCEOI() < 0"
+                [class.pos-num]="totalChangeCEOI() > 0">
                 <span *ngIf="totalChangeCEOI() > 0">+</span>{{ formatNumber(totalChangeCEOI()) }}
               </span>
             </div>
@@ -754,7 +783,8 @@
           <td class="cell-put align-center total-cell">
             <div class="agg-cell-content">
               <span class="agg-mini-label">Total PE Chg:</span>
-              <span class="total-val bold-val" [class.neg-num]="totalChangePEOI() < 0" [class.pos-num]="totalChangePEOI() > 0">
+              <span class="total-val bold-val" [class.neg-num]="totalChangePEOI() < 0"
+                [class.pos-num]="totalChangePEOI() > 0">
                 <span *ngIf="totalChangePEOI() > 0">+</span>{{ formatNumber(totalChangePEOI()) }}
               </span>
             </div>
@@ -771,13 +801,15 @@
           <ng-container *ngIf="showPCR()">
             <td class="cell-pcr align-center total-cell pcr-total-cell">
               <div class="pcr-agg-block">
-                <span class="pcr-agg-num" [class.pcr-bullish]="pcr() >= 1" [class.pcr-bearish]="pcr() < 1">{{ pcr() }}</span>
+                <span class="pcr-agg-num" [class.pcr-bullish]="pcr() >= 1" [class.pcr-bearish]="pcr() < 1">{{ pcr()
+                  }}</span>
                 <span class="pcr-agg-sub">Total Put ÷ Call</span>
               </div>
             </td>
             <td class="cell-pcr align-center total-cell pcr-total-cell">
               <div class="pcr-agg-block">
-                <span class="pcr-agg-num" [class.pos-num]="chgOiPcr() > 0" [class.neg-num]="chgOiPcr() < 0">{{ chgOiPcr() }}</span>
+                <span class="pcr-agg-num" [class.pos-num]="chgOiPcr() > 0" [class.neg-num]="chgOiPcr() < 0">{{
+                  chgOiPcr() }}</span>
                 <span class="pcr-agg-sub">Total Put Chg ÷ Call Chg</span>
               </div>
             </td>
@@ -795,7 +827,7 @@
   </div>
 
   <!-- Floating Scroll To Top Button -->
-  <button class="scroll-top-btn" (click)="scrollToTop()" matTooltip="Scroll to top">
+  <!-- <button class="scroll-top-btn" (click)="scrollToTop()" matTooltip="Scroll to top">
     <mat-icon>keyboard_arrow_up</mat-icon>
-  </button>
+  </button> -->
 </div>

@@ -55,24 +55,26 @@ let lastSessionTime = 0;
 const cache = new Map();
 const CACHE_TTL_MS = 2000;
 
-// Custom HTTPS Agent with IPv4 enforcement & Chrome TLS ciphers for Akamai bypass
-const httpsAgent = new https.Agent({
-  keepAlive: true,
-  maxSockets: 50,
-  family: 4,
-  timeout: 10000,
-  ciphers: [
-    'TLS_AES_128_GCM_SHA256',
-    'TLS_AES_256_GCM_SHA384',
-    'TLS_CHACHA20_POLY1305_SHA256',
-    'ECDHE-ECDSA-AES128-GCM-SHA256',
-    'ECDHE-RSA-AES128-GCM-SHA256',
-    'ECDHE-ECDSA-AES256-GCM-SHA384',
-    'ECDHE-RSA-AES256-GCM-SHA384',
-  ].join(':'),
-  honorCipherOrder: true,
-  minVersion: 'TLSv1.2',
-});
+// Factory for fresh HTTPS Agent with IPv4 enforcement & Chrome TLS ciphers for Akamai bypass
+// Disabling keepAlive avoids stale/closed socket ECONNRESET caused by Akamai/NSE silent socket drops
+const createHttpsAgent = () => {
+  return new https.Agent({
+    keepAlive: false,
+    family: 4,
+    timeout: 10000,
+    ciphers: [
+      'TLS_AES_128_GCM_SHA256',
+      'TLS_AES_256_GCM_SHA384',
+      'TLS_CHACHA20_POLY1305_SHA256',
+      'ECDHE-ECDSA-AES128-GCM-SHA256',
+      'ECDHE-RSA-AES128-GCM-SHA256',
+      'ECDHE-ECDSA-AES256-GCM-SHA384',
+      'ECDHE-RSA-AES256-GCM-SHA384',
+    ].join(':'),
+    honorCipherOrder: true,
+    minVersion: 'TLSv1.2',
+  });
+};
 
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36';
@@ -120,7 +122,7 @@ const makeHttpsRequest = (targetUrl, customHeaders = {}, isApi = false) => {
       'User-Agent': USER_AGENT,
       'Accept-Language': 'en-US,en;q=0.9',
       'Accept-Encoding': 'gzip, deflate, br',
-      Connection: 'keep-alive',
+      Connection: 'close',
       'sec-ch-ua': '"Not(A:Brand";v="99", "Google Chrome";v="133", "Chromium";v="133"',
       'sec-ch-ua-mobile': '?0',
       'sec-ch-ua-platform': '"Windows"',
@@ -158,17 +160,20 @@ const makeHttpsRequest = (targetUrl, customHeaders = {}, isApi = false) => {
       port: 443,
       path: parsed.pathname + parsed.search,
       method: 'GET',
-      agent: httpsAgent,
+      agent: createHttpsAgent(),
       family: 4,
       headers,
-      timeout: 15000,
+      timeout: 12000,
     };
+
+    let overallTimer = null;
 
     const req = https.request(options, (res) => {
       saveCookies(res.headers['set-cookie']);
 
       // Handle redirects
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        if (overallTimer) clearTimeout(overallTimer);
         res.resume();
         let redirectUrl = res.headers.location;
         if (!redirectUrl.startsWith('http')) {
@@ -180,6 +185,7 @@ const makeHttpsRequest = (targetUrl, customHeaders = {}, isApi = false) => {
       const chunks = [];
       res.on('data', (chunk) => chunks.push(chunk));
       res.on('end', () => {
+        if (overallTimer) clearTimeout(overallTimer);
         const buffer = Buffer.concat(chunks);
         const encoding = res.headers['content-encoding'];
 
@@ -206,11 +212,17 @@ const makeHttpsRequest = (targetUrl, customHeaders = {}, isApi = false) => {
       });
     });
 
+    // Hard overall request timeout safeguard to prevent hanging sockets
+    overallTimer = setTimeout(() => {
+      req.destroy(new Error('Transaction overall timeout (12s)'));
+    }, 12000);
+
     req.on('timeout', () => {
-      req.destroy(new Error('Request timed out'));
+      req.destroy(new Error('Socket connection timed out'));
     });
 
     req.on('error', (err) => {
+      if (overallTimer) clearTimeout(overallTimer);
       const isTransientReset =
         err.code === 'ECONNRESET' ||
         err.code === 'ETIMEDOUT' ||
@@ -218,16 +230,14 @@ const makeHttpsRequest = (targetUrl, customHeaders = {}, isApi = false) => {
         (err.message && err.message.includes('ECONNRESET'));
 
       if (isTransientReset && !customHeaders._isRetry) {
-        try {
-          httpsAgent.destroy();
-        } catch (e) {
-          // ignore
-        }
+        // Clear stale session cookies on network reset because Akamai WAF resets invalid bot tokens
+        cookieStore.clear();
+        lastSessionTime = 0;
         setTimeout(() => {
           makeHttpsRequest(targetUrl, { ...customHeaders, _isRetry: true }, isApi)
             .then(resolve)
             .catch(reject);
-        }, 300);
+        }, 500);
         return;
       }
       reject(err);
@@ -259,11 +269,8 @@ const initSession = async (force = false) => {
         if (cookieStore.size >= 2) break;
       }
     } catch (err) {
-      try {
-        httpsAgent.destroy();
-      } catch (e) {
-        // ignore
-      }
+      cookieStore.clear();
+      lastSessionTime = 0;
     }
   }
 };
@@ -292,6 +299,8 @@ const fetchNSEJson = async (url) => {
     return JSON.parse(res.body);
   } catch (err) {
     console.warn(`⚠️ NSE API fetch warning for ${url}: ${err.message}`);
+    cookieStore.clear();
+    lastSessionTime = 0;
     return null;
   }
 };
@@ -491,6 +500,19 @@ const getOptionChain = async (symbol, expiry = null) => {
     }
   }
 
+  // Secondary fallback: resolve active cycle expiry if contract-info was unavailable
+  if (!trimmedExpiry) {
+    try {
+      const activeCycle = await expiryCycleService.getActiveCycle(upper);
+      if (activeCycle?.expiryDateNSE) {
+        trimmedExpiry = activeCycle.expiryDateNSE;
+        console.log(`🎯 [Secondary Fallback Nearest Expiry for ${upper}]:`, trimmedExpiry);
+      }
+    } catch (e) {
+      // ignore
+    }
+  }
+
   const cacheKey = `${upper}:${trimmedExpiry || 'all'}`;
 
   if (cache.has(cacheKey) && Date.now() - cache.get(cacheKey).time < CACHE_TTL_MS) {
@@ -502,15 +524,14 @@ const getOptionChain = async (symbol, expiry = null) => {
   if (trimmedExpiry) {
     v3Url += `&expiry=${encodeURIComponent(trimmedExpiry)}`;
   }
-  const fallbackUrl = isIndex
-    ? `https://www.nseindia.com/api/option-chain-indices?symbol=${encodeURIComponent(upper)}`
-    : `https://www.nseindia.com/api/option-chain-equities?symbol=${encodeURIComponent(upper)}`;
 
   console.log('📡 [NSE API REQUEST v3 URL]:', v3Url);
   let raw = await fetchNSEJson(v3Url);
   if (!raw || (!raw.records && !raw.filtered)) {
-    console.log('⚠️ [NSE v3 failed, querying fallback]:', fallbackUrl);
-    raw = await fetchNSEJson(fallbackUrl);
+    console.log('⚠️ [NSE v3 failed, retrying with fresh session]:', v3Url);
+    cookieStore.clear();
+    await initSession(true);
+    raw = await fetchNSEJson(v3Url);
   }
 
   // If raw still null, try cached data or resilient market generator
@@ -1443,8 +1464,8 @@ app.get('/api/option-chain/:symbol/analysis', async (req, res) => {
     const totalChangeCEOI = strikes.reduce((sum, s) => sum + (s.ce?.changeOI || 0), 0);
     const totalChangePEOI = strikes.reduce((sum, s) => sum + (s.pe?.changeOI || 0), 0);
 
-    const pcrOI = totalCEOI > 0 ? parseFloat((totalPEOI / totalCEOI).toFixed(2)) : 0;
-    const pcrVol = totalCEVol > 0 ? parseFloat((totalPEVol / totalCEVol).toFixed(2)) : 0;
+    const pcrOI = totalCEOI > 0 ? parseFloat((totalPEOI / totalCEOI).toFixed(3)) : 0;
+    const pcrVol = totalCEVol > 0 ? parseFloat((totalPEVol / totalCEVol).toFixed(3)) : 0;
 
     let maxCEOI = 0, maxCEStrike = 0;
     let maxPEOI = 0, maxPEStrike = 0;
@@ -1493,7 +1514,7 @@ app.get('/api/option-chain/:symbol/analysis', async (req, res) => {
     const atmObj = strikes.find((s) => s.strikePrice === atmStrike);
     const atmCEOI = atmObj?.ce?.oi || 0;
     const atmPEOI = atmObj?.pe?.oi || 0;
-    const atmPCR = atmCEOI > 0 ? (atmPEOI / atmCEOI).toFixed(2) : '0';
+    const atmPCR = atmCEOI > 0 ? (atmPEOI / atmCEOI).toFixed(3) : '0';
 
     let score = 0;
     const signals = [];
@@ -1638,6 +1659,19 @@ app.post('/api/collector/start', (req, res) => {
   res.json({ success: true, message: 'Collector started', data: backgroundCollectorService.getStatus() });
 });
 
+app.get('/', (req, res) => {
+  res.json({
+    status: 'running',
+    message: 'Option Chain Analytics API',
+    endpoints: [
+      '/api/indices',
+      '/api/option-chain/:symbol',
+      '/api/options/vwap',
+      '/api/market-depth/contribution',
+    ],
+  });
+});
+
 app.post('/api/collector/stop', (req, res) => {
   backgroundCollectorService.stop();
   res.json({ success: true, message: 'Collector stopped', data: backgroundCollectorService.getStatus() });
@@ -1663,3 +1697,5 @@ server.on('error', (err) => {
     console.error('Server error:', err.message);
   }
 });
+
+module.exports = app;

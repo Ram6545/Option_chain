@@ -59,21 +59,29 @@ export class MarketDataService {
       const changePercent = parseFloat(item.changePercent ?? item.changePer ?? 0);
       const contributionPoints = parseFloat(item.contributionPoints ?? item.changePoints ?? 0);
 
-      // Mathematically derive price change
+      // Mathematically derive price change safely
       let change = 0;
-      if (item.change !== undefined && typeof item.change === 'number') {
-        change = item.change;
-      } else if (price > 0 && closePrice > 0) {
+      if (price > 0 && closePrice > 0) {
         change = Math.round((price - closePrice) * 100) / 100;
       } else if (closePrice > 0 && changePercent !== 0) {
         change = Math.round(((closePrice * changePercent) / 100) * 100) / 100;
+      } else if (item.change !== undefined && typeof item.change === 'number') {
+        change = item.change;
       }
 
-      // Safe category determination based strictly on stock price / % change
+      // Safe category determination based strictly on official NSE direction or server category
       let category: StockCategory = 'unchanged';
-      if (changePercent > 0.0001 || change > 0.0001) {
+      if (item.category === 'advance' || item.category === 'decline' || item.category === 'unchanged') {
+        category = item.category;
+      } else if (item.isPositive === 'Y' || changePercent > 0.0001 || (closePrice > 0 && change > 0.0001) || contributionPoints > 0.0001) {
         category = 'advance';
-      } else if (changePercent < -0.0001 || change < -0.0001) {
+      } else if (item.isPositive === 'N') {
+        if (Math.abs(changePercent) < 0.0001 && Math.abs(contributionPoints) < 0.0001 && Math.abs(change) < 0.0001) {
+          category = 'unchanged';
+        } else {
+          category = 'decline';
+        }
+      } else if (changePercent < -0.0001 || (closePrice > 0 && change < -0.0001) || contributionPoints < -0.0001) {
         category = 'decline';
       } else {
         category = 'unchanged';
@@ -88,17 +96,30 @@ export class MarketDataService {
         changePercent: isNaN(changePercent) ? 0 : changePercent,
         contributionPoints: isNaN(contributionPoints) ? undefined : contributionPoints,
         category,
-        isPositive: item.isPositive || (category === 'advance' ? 'Y' : 'N'),
+        isPositive: item.isPositive || (category === 'advance' ? 'Y' : category === 'decline' ? 'N' : 'U'),
         rnPositive: item.rnPositive !== undefined ? item.rnPositive : null,
         rnNegative: item.rnNegative !== undefined ? item.rnNegative : null,
       };
     });
 
-    // Recompute or verify summary counts
-    const advances = normalizedStocks.filter((s) => s.category === 'advance').length;
-    const declines = normalizedStocks.filter((s) => s.category === 'decline').length;
-    const unchanged = normalizedStocks.filter((s) => s.category === 'unchanged').length;
-    const total = normalizedStocks.length;
+    // Use official exchange summary if present, otherwise calculate from normalized list
+    const hasOfficialSummary =
+      res.summary &&
+      typeof res.summary.advances === 'number' &&
+      typeof res.summary.declines === 'number';
+
+    const advances = hasOfficialSummary
+      ? res.summary.advances
+      : normalizedStocks.filter((s) => s.category === 'advance').length;
+    const declines = hasOfficialSummary
+      ? res.summary.declines
+      : normalizedStocks.filter((s) => s.category === 'decline').length;
+    const unchanged = hasOfficialSummary
+      ? (res.summary.unchanged ?? 0)
+      : normalizedStocks.filter((s) => s.category === 'unchanged').length;
+    const total = hasOfficialSummary
+      ? (res.summary.total ?? (advances + declines + unchanged))
+      : normalizedStocks.length;
 
     let adRatio = 0;
     if (declines > 0) {

@@ -94,12 +94,23 @@ export class AdvanceDeclineComponent implements OnInit, OnDestroy {
     { symbol: 'NIFTY PHARMA', name: 'NIFTY PHARMA', displayName: 'NIFTY PHARMA' },
   ];
 
-  // Category counts computed from raw stock data
+  // Category counts computed from official summary if available, synchronized with raw stock data
   categoryCounts = computed(() => {
     const list = this.stocks();
+    const sum = this.summary();
     const advance = list.filter((s) => s.category === 'advance').length;
     const decline = list.filter((s) => s.category === 'decline').length;
     const unchanged = list.filter((s) => s.category === 'unchanged').length;
+
+    if (sum && typeof sum.advances === 'number' && typeof sum.declines === 'number') {
+      return {
+        all: sum.total || list.length,
+        advance: sum.advances,
+        decline: sum.declines,
+        unchanged: sum.unchanged ?? unchanged,
+      };
+    }
+
     return {
       all: list.length,
       advance,
@@ -139,6 +150,9 @@ export class AdvanceDeclineComponent implements OnInit, OnDestroy {
         comparison = a.price - b.price;
       } else if (field === 'changePercent') {
         comparison = a.changePercent - b.changePercent;
+        if (Math.abs(comparison) < 0.0001) {
+          comparison = (a.contributionPoints ?? 0) - (b.contributionPoints ?? 0);
+        }
       }
       return dir === 'desc' ? -comparison : comparison;
     });

@@ -21,23 +21,26 @@ const NSE_BASE_URL = process.env.NSE_API_BASE_URL || 'https://www.nseindia.com';
 const cookieStore = new Map();
 let lastSessionTime = 0;
 
-// Chrome TLS ciphers for Akamai / NSE WAF bypass
-const httpsAgent = new https.Agent({
-  keepAlive: true,
-  maxSockets: 50,
-  family: 4,
-  ciphers: [
-    'TLS_AES_128_GCM_SHA256',
-    'TLS_AES_256_GCM_SHA384',
-    'TLS_CHACHA20_POLY1305_SHA256',
-    'ECDHE-ECDSA-AES128-GCM-SHA256',
-    'ECDHE-RSA-AES128-GCM-SHA256',
-    'ECDHE-ECDSA-AES256-GCM-SHA384',
-    'ECDHE-RSA-AES256-GCM-SHA384',
-  ].join(':'),
-  honorCipherOrder: true,
-  minVersion: 'TLSv1.2',
-});
+// Factory for fresh HTTPS Agent with IPv4 enforcement & Chrome TLS ciphers for Akamai bypass
+// Disabling keepAlive avoids stale/closed socket ECONNRESET caused by Akamai/NSE silent socket drops
+const createHttpsAgent = () => {
+  return new https.Agent({
+    keepAlive: false,
+    family: 4,
+    timeout: 10000,
+    ciphers: [
+      'TLS_AES_128_GCM_SHA256',
+      'TLS_AES_256_GCM_SHA384',
+      'TLS_CHACHA20_POLY1305_SHA256',
+      'ECDHE-ECDSA-AES128-GCM-SHA256',
+      'ECDHE-RSA-AES128-GCM-SHA256',
+      'ECDHE-ECDSA-AES256-GCM-SHA384',
+      'ECDHE-RSA-AES256-GCM-SHA384',
+    ].join(':'),
+    honorCipherOrder: true,
+    minVersion: 'TLSv1.2',
+  });
+};
 
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36';
@@ -77,7 +80,7 @@ const makeHttpsRequest = (targetUrl, customHeaders = {}, isApi = false) => {
       'User-Agent': USER_AGENT,
       'Accept-Language': 'en-US,en;q=0.9',
       'Accept-Encoding': 'gzip, deflate, br',
-      Connection: 'keep-alive',
+      Connection: 'close',
       'sec-ch-ua': '"Not(A:Brand";v="99", "Google Chrome";v="133", "Chromium";v="133"',
       'sec-ch-ua-mobile': '?0',
       'sec-ch-ua-platform': '"Windows"',
@@ -115,17 +118,20 @@ const makeHttpsRequest = (targetUrl, customHeaders = {}, isApi = false) => {
       port: 443,
       path: parsed.pathname + parsed.search,
       method: 'GET',
-      agent: httpsAgent,
+      agent: createHttpsAgent(),
       family: 4,
       headers,
-      timeout: 15000,
+      timeout: 12000,
     };
+
+    let overallTimer = null;
 
     const req = https.request(options, (res) => {
       saveCookies(res.headers['set-cookie']);
 
       // Handle redirects
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        if (overallTimer) clearTimeout(overallTimer);
         res.resume();
         let redirectUrl = res.headers.location;
         if (!redirectUrl.startsWith('http')) {
@@ -137,6 +143,7 @@ const makeHttpsRequest = (targetUrl, customHeaders = {}, isApi = false) => {
       const chunks = [];
       res.on('data', (chunk) => chunks.push(chunk));
       res.on('end', () => {
+        if (overallTimer) clearTimeout(overallTimer);
         const buffer = Buffer.concat(chunks);
         const encoding = res.headers['content-encoding'];
 
@@ -163,11 +170,17 @@ const makeHttpsRequest = (targetUrl, customHeaders = {}, isApi = false) => {
       });
     });
 
+    // Hard overall request timeout safeguard to prevent hanging sockets
+    overallTimer = setTimeout(() => {
+      req.destroy(new Error('Transaction overall timeout (12s)'));
+    }, 12000);
+
     req.on('timeout', () => {
-      req.destroy(new Error('Request timed out'));
+      req.destroy(new Error('Socket connection timed out'));
     });
 
     req.on('error', (err) => {
+      if (overallTimer) clearTimeout(overallTimer);
       const isTransientReset =
         err.code === 'ECONNRESET' ||
         err.code === 'ETIMEDOUT' ||
@@ -175,17 +188,14 @@ const makeHttpsRequest = (targetUrl, customHeaders = {}, isApi = false) => {
         (err.message && err.message.includes('ECONNRESET'));
 
       if (isTransientReset && !customHeaders._isRetry) {
-        // Destroy dead sockets lingering in agent pool
-        try {
-          httpsAgent.destroy();
-        } catch (e) {
-          // ignore
-        }
+        // Clear stale session cookies on network reset because Akamai WAF resets invalid bot tokens
+        cookieStore.clear();
+        lastSessionTime = 0;
         setTimeout(() => {
           makeHttpsRequest(targetUrl, { ...customHeaders, _isRetry: true }, isApi)
             .then(resolve)
             .catch(reject);
-        }, 300);
+        }, 500);
         return;
       }
       reject(err);
@@ -229,12 +239,8 @@ const initializeSession = async (force = false) => {
         }
       }
     } catch (err) {
-      // Clean dead pooled sockets on socket reset
-      try {
-        httpsAgent.destroy();
-      } catch (e) {
-        // ignore
-      }
+      cookieStore.clear();
+      lastSessionTime = 0;
     }
   }
 
@@ -264,6 +270,8 @@ const fetchNSEJson = async (url) => {
     return JSON.parse(res.body);
   } catch (error) {
     console.warn(`⚠️ Error fetching NSE JSON for ${url}:`, error.message);
+    cookieStore.clear();
+    lastSessionTime = 0;
     return null;
   }
 };
@@ -339,15 +347,13 @@ const getOptionChainData = async (symbol, expiry = null) => {
   if (trimmedExpiry) {
     v3Url += `&expiry=${encodeURIComponent(trimmedExpiry)}`;
   }
-  const fallbackUrl = isIndexSymbol
-    ? `${NSE_BASE_URL}/api/option-chain-indices?symbol=${encodeURIComponent(upperSymbol)}`
-    : `${NSE_BASE_URL}/api/option-chain-equities?symbol=${encodeURIComponent(upperSymbol)}`;
-
   console.log('📡 [NSE API REQUEST v3]:', v3Url);
   let rawData = await fetchNSEJson(v3Url);
   if (!rawData || (!rawData.records && !rawData.filtered)) {
-    console.log('⚠️ [NSE API v3 fallback to indices URL]:', fallbackUrl);
-    rawData = await fetchNSEJson(fallbackUrl);
+    console.log('⚠️ [NSE API v3 failed, retrying with fresh session]:', v3Url);
+    cookieStore.clear();
+    await initializeSession(true);
+    rawData = await fetchNSEJson(v3Url);
   }
 
   if (!rawData || (!rawData.records && !rawData.filtered)) {
@@ -603,12 +609,24 @@ const getContributionData = async (index = 'NIFTY 50', forceRefresh = false) => 
         const close = parseFloat(item.closePrice) || 0;
         const changePer = parseFloat(item.changePer) || 0;
         const changePoints = parseFloat(item.changePoints) || 0;
-        const priceChange = Math.round((ltp - close) * 100) / 100;
+        let priceChange = 0;
+        if (close > 0) {
+          priceChange = Math.round((ltp - close) * 100) / 100;
+        } else if (changePer !== 0 && ltp > 0) {
+          const estimatedClose = ltp / (1 + changePer / 100);
+          priceChange = Math.round((ltp - estimatedClose) * 100) / 100;
+        }
 
         let category = 'unchanged';
-        if (changePer > 0) {
+        if (item.isPositive === 'Y' || changePer > 0.0001 || changePoints > 0.0001) {
           category = 'advance';
-        } else if (changePer < 0) {
+        } else if (item.isPositive === 'N') {
+          if (Math.abs(changePer) < 0.0001 && Math.abs(changePoints) < 0.0001 && close > 0 && Math.abs(ltp - close) < 0.01) {
+            category = 'unchanged';
+          } else {
+            category = 'decline';
+          }
+        } else if (changePer < -0.0001 || changePoints < -0.0001) {
           category = 'decline';
         } else {
           category = 'unchanged';
@@ -623,16 +641,41 @@ const getContributionData = async (index = 'NIFTY 50', forceRefresh = false) => 
           changePercent: changePer,
           contributionPoints: changePoints,
           category,
-          isPositive: item.isPositive || (changePer >= 0 ? 'Y' : 'N'),
+          isPositive: item.isPositive || (category === 'advance' ? 'Y' : category === 'decline' ? 'N' : 'U'),
           rnPositive: item.rnPositive ?? null,
           rnNegative: item.rnNegative ?? null,
         };
       });
 
-      const advances = normalizedStocks.filter((s) => s.category === 'advance').length;
-      const declines = normalizedStocks.filter((s) => s.category === 'decline').length;
-      const unchanged = normalizedStocks.filter((s) => s.category === 'unchanged').length;
-      const total = normalizedStocks.length;
+      let advances = normalizedStocks.filter((s) => s.category === 'advance').length;
+      let declines = normalizedStocks.filter((s) => s.category === 'decline').length;
+      let unchanged = normalizedStocks.filter((s) => s.category === 'unchanged').length;
+      let total = normalizedStocks.length;
+
+      // Cross-verify with official NSE allIndices exchange breadth if available
+      try {
+        const allIndicesRes = await makeHttpsRequest(
+          `${NSE_BASE_URL}/api/allIndices`,
+          { Referer: `${NSE_BASE_URL}/` },
+          true
+        );
+        if (allIndicesRes.statusCode === 200 && allIndicesRes.body) {
+          const allIndicesData = JSON.parse(allIndicesRes.body);
+          const match = (allIndicesData.data || []).find(
+            (d) =>
+              d.index?.toUpperCase() === normalizedIndex.toUpperCase() ||
+              d.indexSymbol?.toUpperCase() === normalizedIndex.toUpperCase()
+          );
+          if (match && match.advances !== undefined && match.declines !== undefined) {
+            advances = parseInt(match.advances, 10);
+            declines = parseInt(match.declines, 10);
+            unchanged = parseInt(match.unchanged || 0, 10);
+            total = advances + declines + unchanged;
+          }
+        }
+      } catch (err) {
+        console.warn('⚠️ Could not fetch official allIndices breadth, using constituent count:', err.message);
+      }
 
       let adRatio = 0;
       if (declines > 0) {
@@ -696,6 +739,55 @@ const getContributionData = async (index = 'NIFTY 50', forceRefresh = false) => 
   }
 };
 
+/**
+ * Fetch official symbol derivatives data from NSE
+ * (Used for official exchange VWAP, open interest, and contract turnovers)
+ *
+ * Endpoint: /api/NextApi/apiClient/GetQuoteApi?functionName=getSymbolDerivativesData&symbol=...
+ */
+const getSymbolDerivativesData = async (symbol = 'NIFTY') => {
+  const upperSymbol = (symbol || 'NIFTY').toUpperCase().trim();
+  const cacheKey = `derivatives_data_${upperSymbol}`;
+  const now = Date.now();
+
+  if (cache.has(cacheKey)) {
+    const cached = cache.get(cacheKey);
+    if (now - cached.timestamp < 10000) {
+      return cached.data;
+    }
+  }
+
+  await initializeSession();
+
+  const url = `${NSE_BASE_URL}/api/NextApi/apiClient/GetQuoteApi?functionName=getSymbolDerivativesData&symbol=${encodeURIComponent(upperSymbol)}`;
+  const referer = `${NSE_BASE_URL}/get-quotes/derivatives?symbol=${encodeURIComponent(upperSymbol)}`;
+
+  try {
+    let res = await makeHttpsRequest(url, { Referer: referer }, true);
+    if (res.statusCode === 401 || res.statusCode === 403) {
+      await initializeSession(true);
+      res = await makeHttpsRequest(url, { Referer: referer }, true);
+    }
+
+    if (res.statusCode === 200 && res.body) {
+      const parsed = JSON.parse(res.body);
+      cache.set(cacheKey, { timestamp: now, data: parsed });
+      return parsed;
+    }
+
+    if (cache.has(cacheKey)) {
+      return cache.get(cacheKey).data;
+    }
+    return null;
+  } catch (err) {
+    console.warn(`⚠️ [NSE API] Could not fetch derivatives data for ${upperSymbol}:`, err.message);
+    if (cache.has(cacheKey)) {
+      return cache.get(cacheKey).data;
+    }
+    return null;
+  }
+};
+
 module.exports = {
   getOptionChainData,
   getExpiryDates,
@@ -707,6 +799,8 @@ module.exports = {
   getUnderlyingPrice,
   getContractInfo,
   getContributionData,
+  getSymbolDerivativesData,
   initializeSession,
+  makeHttpsRequest,
 };
 

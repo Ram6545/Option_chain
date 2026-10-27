@@ -275,6 +275,17 @@ const getOptionChainVWAP = async (symbol = 'NIFTY', options = {}) => {
     console.warn(`⚠️ [VWAP Service] Live NSE API fetch note: ${err.message}. Checking database snapshots...`);
   }
 
+  // 1b. Fetch official derivatives contract data for exact exchange VWAP calculation
+  let derivativesContracts = [];
+  try {
+    const derivRes = await nseApiService.getSymbolDerivativesData(upperSymbol);
+    if (derivRes && Array.isArray(derivRes.data)) {
+      derivativesContracts = derivRes.data;
+    }
+  } catch (err) {
+    console.warn(`⚠️ [VWAP Service] Official derivatives fetch notice: ${err.message}`);
+  }
+
   // 2. Determine index record from DB
   let indexRecord = await models.getIndexBySymbol(upperSymbol);
   if (!indexRecord) {
@@ -320,6 +331,19 @@ const getOptionChainVWAP = async (symbol = 'NIFTY', options = {}) => {
     activeExpiry = activeExpiry || liveChain.expiryDates?.[0] || '';
   }
 
+  // Fallback to official derivatives payload if spotPrice or strikes missing
+  if (!spotPrice && derivativesContracts.length > 0 && derivativesContracts[0].underlyingValue) {
+    spotPrice = parseFloat(derivativesContracts[0].underlyingValue) || 0;
+  }
+  if (availableStrikes.length === 0 && derivativesContracts.length > 0) {
+    availableStrikes = Array.from(
+      new Set(derivativesContracts.map((c) => parseFloat(c.strikePrice)).filter((s) => !isNaN(s) && s > 0))
+    ).sort((a, b) => a - b);
+  }
+  if (!activeExpiry && derivativesContracts.length > 0 && derivativesContracts[0].expiryDate) {
+    activeExpiry = derivativesContracts[0].expiryDate;
+  }
+
   // If live data was unavailable or spotPrice not found, fallback to PostgreSQL snapshot
   if (!spotPrice || availableStrikes.length === 0) {
     try {
@@ -350,15 +374,22 @@ const getOptionChainVWAP = async (symbol = 'NIFTY', options = {}) => {
   // 7. Query intraday snapshots from PostgreSQL for target trading date and selected strikes
   let snapshotHistory = [];
   try {
+    const targetExpiryISO = normalizeDateToISO(activeExpiry);
     const snapQuery = await db.query(
-      `SELECT d.strike_price, d.option_type, d.ltp, d.volume, s.timestamp, s.underlying_price
-       FROM option_chain_data d
-       JOIN option_chain_snapshots s ON d.snapshot_id = s.id
-       WHERE s.index_id = $1
-         AND s.trading_date = $2
-         AND d.strike_price = ANY($3::numeric[])
-       ORDER BY s.timestamp ASC`,
-      [indexRecord.id, targetTradingDate, selectedStrikes]
+      `WITH deduped AS (
+         SELECT DISTINCT ON (s.id, d.strike_price, d.option_type)
+           d.strike_price, d.option_type, d.ltp, d.volume, s.timestamp, s.underlying_price, s.expiry_date
+         FROM option_chain_data d
+         JOIN option_chain_snapshots s ON d.snapshot_id = s.id
+         WHERE s.index_id = $1
+           AND s.trading_date = $2
+           AND d.strike_price = ANY($3::numeric[])
+           AND ($4::date IS NULL OR s.expiry_date = $4::date OR s.is_active_cycle = true)
+         ORDER BY s.id, d.strike_price, d.option_type, d.id ASC
+       )
+       SELECT * FROM deduped
+       ORDER BY timestamp ASC`,
+      [indexRecord.id, targetTradingDate, selectedStrikes, targetExpiryISO]
     );
     snapshotHistory = snapQuery.rows;
   } catch (err) {
@@ -417,6 +448,37 @@ const getOptionChainVWAP = async (symbol = 'NIFTY', options = {}) => {
     }
   }
 
+  // Lot multiplier for exchange contract turnover to VWAP conversion
+  const getIndexLotMultiplier = (sym) => {
+    switch (sym) {
+      case 'BANKNIFTY':
+        return 30;
+      case 'FINNIFTY':
+        return 65;
+      case 'MIDCPNIFTY':
+        return 120;
+      case 'NIFTY':
+      default:
+        return 65;
+    }
+  };
+  const lotMultiplier = getIndexLotMultiplier(upperSymbol);
+
+  // Match official derivative contract from NSE GetQuoteApi
+  const findOfficialContract = (strikeNum, type, expiryStr) => {
+    if (!derivativesContracts || derivativesContracts.length === 0) return null;
+    const normExpiry = expiryStr ? expiryStr.toUpperCase().replace(/\s+/g, '') : null;
+    return derivativesContracts.find((c) => {
+      const cStrike = parseFloat(c.strikePrice);
+      const cType = (c.optionType || '').toUpperCase().trim();
+      const cExp = (c.expiryDate || '').toUpperCase().replace(/\s+/g, '');
+      const strikeMatch = Math.round(cStrike) === Math.round(strikeNum);
+      const typeMatch = cType === type;
+      const expiryMatch = !normExpiry || cExp === normExpiry;
+      return strikeMatch && typeMatch && expiryMatch;
+    });
+  };
+
   // 9. Build result rows for each of the 11 selected strikes
   const rows = [];
 
@@ -425,18 +487,26 @@ const getOptionChainVWAP = async (symbol = 'NIFTY', options = {}) => {
     const isATM = strikeNum === atmStrike;
 
     // Process CE (Call)
+    const ceOfficial = findOfficialContract(strikeNum, 'CE', activeExpiry);
     const ceHistory = snapshotHistory.filter(
       (r) => Math.round(parseFloat(r.strike_price)) === Math.round(strikeNum) && r.option_type === 'CE'
     );
     const ceLive = liveRowsByStrikeAndType.get(`${strikeNum}_CE`);
     const ceLastHistorical = ceHistory.length > 0 ? ceHistory[ceHistory.length - 1] : null;
 
-    const ceLtp = parseFloat(ceLive?.ltp ?? ceLastHistorical?.ltp ?? 0) || 0;
-    const ceLiveVol = parseInt(ceLive?.volume ?? ceLastHistorical?.volume ?? 0, 10) || 0;
+    const ceLtp = parseFloat(ceOfficial?.lastPrice ?? ceLive?.ltp ?? ceLastHistorical?.ltp ?? 0) || 0;
+    const ceLiveVol = parseInt(ceOfficial?.totalTradedVolume ?? ceLive?.volume ?? ceLastHistorical?.volume ?? 0, 10) || 0;
+
+    let ceVWAP = null;
+    if (ceOfficial && ceOfficial.totalTradedVolume > 0 && ceOfficial.totalTurnover > 0) {
+      ceVWAP = Math.round((ceOfficial.totalTurnover / (ceOfficial.totalTradedVolume * lotMultiplier)) * 100) / 100;
+    }
 
     const ceVwapResult = calculateContractVWAP(ceHistory, ceLive);
-    const ceVWAP = ceVwapResult.vwap;
-    const ceVol = ceVwapResult.totalVolume || ceLiveVol;
+    if (ceVWAP === null || isNaN(ceVWAP) || ceVWAP <= 0) {
+      ceVWAP = ceVwapResult.vwap;
+    }
+    const ceVol = ceOfficial?.totalTradedVolume || ceVwapResult.totalVolume || ceLiveVol;
 
     let ceDiff = 0;
     let ceDiffPct = 0;
@@ -447,6 +517,7 @@ const getOptionChainVWAP = async (symbol = 'NIFTY', options = {}) => {
 
     const ceContract = {
       instrumentKey:
+        ceOfficial?.identifier ||
         ceLive?.identifier ||
         generateInstrumentKey(upperSymbol, activeExpiry, 'CE', strikeNum),
       ltp: ceLtp,
@@ -458,18 +529,26 @@ const getOptionChainVWAP = async (symbol = 'NIFTY', options = {}) => {
     };
 
     // Process PE (Put)
+    const peOfficial = findOfficialContract(strikeNum, 'PE', activeExpiry);
     const peHistory = snapshotHistory.filter(
       (r) => Math.round(parseFloat(r.strike_price)) === Math.round(strikeNum) && r.option_type === 'PE'
     );
     const peLive = liveRowsByStrikeAndType.get(`${strikeNum}_PE`);
     const peLastHistorical = peHistory.length > 0 ? peHistory[peHistory.length - 1] : null;
 
-    const peLtp = parseFloat(peLive?.ltp ?? peLastHistorical?.ltp ?? 0) || 0;
-    const peLiveVol = parseInt(peLive?.volume ?? peLastHistorical?.volume ?? 0, 10) || 0;
+    const peLtp = parseFloat(peOfficial?.lastPrice ?? peLive?.ltp ?? peLastHistorical?.ltp ?? 0) || 0;
+    const peLiveVol = parseInt(peOfficial?.totalTradedVolume ?? peLive?.volume ?? peLastHistorical?.volume ?? 0, 10) || 0;
+
+    let peVWAP = null;
+    if (peOfficial && peOfficial.totalTradedVolume > 0 && peOfficial.totalTurnover > 0) {
+      peVWAP = Math.round((peOfficial.totalTurnover / (peOfficial.totalTradedVolume * lotMultiplier)) * 100) / 100;
+    }
 
     const peVwapResult = calculateContractVWAP(peHistory, peLive);
-    const peVWAP = peVwapResult.vwap;
-    const peVol = peVwapResult.totalVolume || peLiveVol;
+    if (peVWAP === null || isNaN(peVWAP) || peVWAP <= 0) {
+      peVWAP = peVwapResult.vwap;
+    }
+    const peVol = peOfficial?.totalTradedVolume || peVwapResult.totalVolume || peLiveVol;
 
     let peDiff = 0;
     let peDiffPct = 0;
@@ -480,6 +559,7 @@ const getOptionChainVWAP = async (symbol = 'NIFTY', options = {}) => {
 
     const peContract = {
       instrumentKey:
+        peOfficial?.identifier ||
         peLive?.identifier ||
         generateInstrumentKey(upperSymbol, activeExpiry, 'PE', strikeNum),
       ltp: peLtp,
