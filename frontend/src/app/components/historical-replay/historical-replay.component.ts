@@ -711,7 +711,10 @@ export class HistoricalReplayComponent implements OnInit, OnDestroy {
 
   formatDecimal(val?: number, digits = 2): string {
     if (val === undefined || val === null || isNaN(val)) return '-';
-    return Number(val).toFixed(digits);
+    return Number(val).toLocaleString('en-IN', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
   }
 
   isATM(strike: number): boolean {

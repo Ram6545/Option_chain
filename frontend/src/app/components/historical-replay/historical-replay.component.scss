@@ -466,18 +466,22 @@
             background: #dcfce7;
             color: #15803d;
           }
+
           &.mild-bullish {
             background: #ecfdf5;
             color: #047857;
           }
+
           &.neutral {
             background: #f1f5f9;
             color: #475569;
           }
+
           &.mild-bearish {
             background: #fef2f2;
             color: #b91c1c;
           }
+
           &.bearish {
             background: #fee2e2;
             color: #dc2626;
@@ -1027,7 +1031,8 @@
       font-weight: 600;
       line-height: 1;
 
-      .timeline-start, .timeline-end {
+      .timeline-start,
+      .timeline-end {
         font-weight: 700;
       }
 
@@ -1312,13 +1317,13 @@
     box-sizing: border-box;
   }
 
-  /* Table Grid */
+  /* Table Grid (Matched to Option Chain Bold & Clear Visible Design) */
   .replay-chain-table {
     width: 100%;
     table-layout: auto;
     border-collapse: collapse;
-    font-size: 0.74rem;
-    font-family: 'Roboto Mono', 'Segoe UI', monospace;
+    font-size: 14px;
+    font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif;
     background: #ffffff;
 
     thead {
@@ -1327,14 +1332,14 @@
       z-index: 25;
     }
 
-    /* Cell box borders like NSE table */
+    /* Crisp borders matching option chain table */
     th, td {
       border: 1px solid #cbd5e1;
-      padding: 2px 4px;
+      padding: 4px 7px;
       white-space: nowrap;
       vertical-align: middle;
       box-sizing: border-box;
-      line-height: 1.15;
+      line-height: 1.3;
     }
 
     /* Super Headers (CALLS / STRIKE / PUTS) */
@@ -1342,47 +1347,47 @@
       position: sticky;
       top: 0;
       z-index: 27;
-      font-size: 0.70rem;
-      font-weight: 850;
+      font-size: 13px;
+      font-weight: 900;
       text-align: center;
-      letter-spacing: 0.04em;
-      padding: 2px 4px;
-      border-bottom: 1.5px solid #94a3b8;
+      letter-spacing: 0.05em;
+      padding: 5px 6px;
+      border: 1px solid #cbd5e1;
+      border-bottom: 2px solid #94a3b8;
     }
 
     .super-call-header {
-      background: #f0fdf4;
-      color: #166534;
-      border-right: 2px solid #94a3b8;
+      background: #f8fafc;
+      color: #0f172a;
     }
 
     .super-strike-header {
-      background: #f1f5f9;
+      background: #ebf5fb;
       color: #0f172a;
-      border-left: 2px solid #94a3b8;
-      border-right: 2px solid #94a3b8;
+      font-weight: 900;
+      border-left: 1.5px solid #cbd5e1;
+      border-right: 1.5px solid #cbd5e1;
     }
 
     .super-put-header {
-      background: #fef2f2;
-      color: #991b1b;
-      border-left: 2px solid #94a3b8;
+      background: #f8fafc;
+      color: #0f172a;
     }
 
     /* Column Headers */
     .column-header-row th {
       position: sticky;
-      top: 21px;
+      top: 28px;
       z-index: 26;
-      background: #f8fafc;
-      color: #1e293b;
-      font-weight: 800;
-      font-size: 0.66rem;
-      text-transform: uppercase;
+      background: #f1f5f9;
+      color: #0f172a;
+      font-weight: 850;
+      font-size: 12.5px;
       letter-spacing: 0.02em;
-      border-bottom: 2px solid #94a3b8;
-      text-align: center;
-      padding: 2px 3px;
+      border: 1px solid #cbd5e1;
+      border-bottom: 2px solid #64748b;
+      text-align: right;
+      padding: 5px 7px;
     }
 
     .th-call {
@@ -1390,14 +1395,14 @@
     }
 
     .th-strike {
-      text-align: center;
-      background: #e2e8f0;
-      color: #0f172a;
-      border-left: 2px solid #94a3b8;
-      border-right: 2px solid #94a3b8;
-      font-size: 0.70rem;
-      font-weight: 850;
-      padding: 2px 4px;
+      text-align: center !important;
+      background: #ebf5fb !important;
+      color: #0f172a !important;
+      font-weight: 900;
+      font-size: 13px;
+      padding: 5px 7px;
+      border-left: 1.5px solid #cbd5e1 !important;
+      border-right: 1.5px solid #cbd5e1 !important;
     }
 
     .th-put {
@@ -1407,23 +1412,34 @@
     /* Data Rows */
     .chain-data-row {
       transition: background-color 0.1s ease;
-      height: 21px;
+      height: 30px;
+      background-color: #ffffff;
 
       &:hover td {
-        filter: brightness(0.96);
+        filter: brightness(0.97);
       }
 
-      /* Highlight Historical ATM Strike Row */
+      /* Highlight Historical ATM Strike Row (Indigo border & soft indigo bg) */
       &.atm-highlight-row {
+        background-color: rgba(79, 70, 229, 0.08) !important;
+        border-top: 2px solid #4f46e5 !important;
+        border-bottom: 2px solid #4f46e5 !important;
+
         .td-strike-center {
-          background-color: #fef3c7 !important;
-          border-left: 2px solid #f59e0b !important;
-          border-right: 2px solid #f59e0b !important;
+          box-shadow: inset 0 0 0 2px #4f46e5, 0 0 8px rgba(79, 70, 229, 0.35);
+          background-color: #e0e7ff !important;
 
           .strike-link {
-            color: #b45309 !important;
-            font-weight: 900;
-            font-size: 0.78rem !important;
+            color: #312e81 !important;
+            font-weight: 950 !important;
+            font-size: 15px !important;
+          }
+
+          .atm-tag {
+            background: #4f46e5 !important;
+            color: #ffffff !important;
+            font-weight: 900 !important;
+            box-shadow: 0 1px 3px rgba(79, 70, 229, 0.4);
           }
         }
       }
@@ -1435,35 +1451,49 @@
       color: #0f172a;
     }
 
-    /* IN-THE-MONEY (ITM) Yellow/Cream Tint Shading */
+    /* IN-THE-MONEY (ITM) Warm Cream Tint Shading (Exact Option Chain Style) */
     .itm-cell {
-      background-color: #fffde8 !important;
+      background-color: #f1eed9 !important;
     }
 
-    /* 1st Highest (Max 1) Highlight - Green */
+    /* 1st Highest (Max 1) Highlight - Rich Emerald Green */
     .max-first-cell,
     &.itm-cell.max-first-cell {
       background-color: #bbf7d0 !important;
       color: #14532d !important;
       font-weight: 900 !important;
-      box-shadow: inset 0 0 0 1.5px #22c55e;
     }
 
-    /* 2nd Highest (Max 2) Highlight - Yellow */
+    /* 2nd Highest (Max 2) Highlight - Bright Golden Yellow */
     .max-second-cell,
     &.itm-cell.max-second-cell {
       background-color: #fef08a !important;
       color: #713f12 !important;
       font-weight: 900 !important;
-      box-shadow: inset 0 0 0 1.5px #eab308;
     }
 
     .td-num {
       text-align: right;
       font-variant-numeric: tabular-nums;
-      font-size: 0.74rem;
-      font-weight: 600;
-      padding: 2px 4px;
+      font-size: 14px !important;
+      font-weight: 750 !important;
+      color: #0f172a;
+      padding: 4px 7px;
+    }
+
+    /* Positive & Negative Values */
+    .positive-val,
+    &.positive-val {
+      color: #16a34a !important;
+      font-weight: 850 !important;
+      font-size: 14px !important;
+    }
+
+    .negative-val,
+    &.negative-val {
+      color: #dc2626 !important;
+      font-weight: 850 !important;
+      font-size: 14px !important;
     }
 
     /* Value with Percentage Delta Badge */
@@ -1471,28 +1501,29 @@
       display: inline-flex;
       align-items: center;
       justify-content: flex-end;
-      gap: 2px;
+      gap: 4px;
       width: 100%;
 
       &.put-side {
-        justify-content: flex-start;
+        justify-content: flex-end;
       }
 
       .cell-main-val {
-        font-weight: 650;
+        font-weight: 750 !important;
+        font-size: 14px !important;
+        font-variant-numeric: tabular-nums;
       }
 
       .pct-delta-badge {
         display: inline-flex;
         align-items: center;
-        padding: 0 2px;
+        padding: 1px 3px;
         border-radius: 2px;
-        font-size: 0.58rem;
-        font-weight: 850;
-        font-family: 'Roboto Mono', monospace;
-        line-height: 1.1;
-        letter-spacing: -0.02em;
+        font-size: 9.5px;
+        font-weight: 800;
+        line-height: 1.15;
         white-space: nowrap;
+        flex-shrink: 0;
 
         &.pct-up {
           background: #dcfce7 !important;
@@ -1510,15 +1541,16 @@
 
     /* LTP Blue Link */
     .ltp-cell {
-      padding: 2px 4px;
+      padding: 4px 7px;
       text-align: right;
 
       .ltp-link {
-        color: #005bb5;
+        color: #0b5cab;
         text-decoration: underline;
-        font-weight: 800;
-        font-size: 0.74rem;
+        font-weight: 850 !important;
+        font-size: 14px !important;
         cursor: pointer;
+        font-family: inherit;
 
         &:hover {
           color: #003e7e;
@@ -1526,81 +1558,77 @@
       }
     }
 
-    /* Net Change Colors (NSE Convention: Green +, Red -) */
-    .net-chng-cell {
-      text-align: right;
-      font-weight: 750;
-      font-size: 0.72rem;
-
-      &.chng-pos {
-        color: #16a34a;
-      }
-
-      &.chng-neg {
-        color: #dc2626;
-      }
-
-      &.chng-zero {
-        color: #64748b;
-      }
-    }
-
-    /* Center Strike Column */
+    /* Center Strike Column (Soft Ice Blue Tint) */
     .td-strike-center {
       text-align: center;
-      background: #f8fafc;
-      font-weight: 800;
-      border-left: 2px solid #94a3b8;
-      border-right: 2px solid #94a3b8;
-      padding: 2px 3px;
+      background-color: #ebf5fb !important;
+      border-left: 1.5px solid #cbd5e1;
+      border-right: 1.5px solid #cbd5e1;
+      padding: 4px 8px;
 
-      .strike-box {
+      .strike-cell-wrap {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 3px;
+        gap: 4px;
         width: 100%;
 
         .strike-link {
-          color: #0f172a;
-          text-decoration: none;
-          font-weight: 800;
-          font-size: 0.76rem;
-          font-family: 'Roboto Mono', monospace;
+          color: #0b5cab;
+          text-decoration: underline;
+          font-weight: 900 !important;
+          font-size: 14.5px !important;
           cursor: pointer;
+          font-family: inherit;
 
           &:hover {
-            color: #0284c7;
-            text-decoration: underline;
+            color: #003e7e;
           }
         }
 
-        .atm-badge {
-          background: #b45309;
+        .atm-tag {
+          background: #4f46e5;
           color: #ffffff;
-          font-size: 0.58rem;
-          font-weight: 850;
-          padding: 0 3px;
-          border-radius: 2px;
-          letter-spacing: 0.04em;
-          text-transform: uppercase;
+          font-size: 9px;
+          font-weight: 900;
+          padding: 1.5px 5px;
+          border-radius: 3px;
+          letter-spacing: 0.3px;
+          display: inline-block;
+          box-shadow: 0 1px 2px rgba(79, 70, 229, 0.4);
           line-height: 1.1;
+          vertical-align: middle;
         }
       }
     }
   }
 }
-
 /* Animations */
 @keyframes pulseDot {
-  0% { transform: scale(0.95); opacity: 0.8; }
-  50% { transform: scale(1.2); opacity: 1; }
-  100% { transform: scale(0.95); opacity: 0.8; }
+  0% {
+    transform: scale(0.95);
+    opacity: 0.8;
+  }
+
+  50% {
+    transform: scale(1.2);
+    opacity: 1;
+  }
+
+  100% {
+    transform: scale(0.95);
+    opacity: 0.8;
+  }
 }
 
 @keyframes pulseRecord {
-  0% { opacity: 0.4; }
-  100% { opacity: 1; }
+  0% {
+    opacity: 0.4;
+  }
+
+  100% {
+    opacity: 1;
+  }
 }
 
 .spin-anim {
@@ -1608,8 +1636,13 @@
 }
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .table-empty-state {

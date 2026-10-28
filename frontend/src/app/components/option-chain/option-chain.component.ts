@@ -1497,8 +1497,11 @@ export class OptionChainComponent implements OnInit, OnDestroy {
 
   // Format decimal number
   formatDecimal(num: number | null | undefined, decimals: number = 2): string {
-    if (num === null || num === undefined) return '-';
-    return num.toFixed(decimals);
+    if (num === null || num === undefined || isNaN(num)) return '-';
+    return Number(num).toLocaleString('en-IN', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    });
   }
 
   // Format Open Interest into Crores / Billions value (e.g. 2.53Cr., 14.59Cr., 1.09B.)
