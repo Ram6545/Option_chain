@@ -13,7 +13,7 @@ export const routes: Routes = [
   { path: 'market-breadth', redirectTo: '/advance-decline', pathMatch: 'full' },
   { path: 'vwap', component: OptionVWAPComponent },
   { path: 'option-chain-vwap', redirectTo: '/vwap', pathMatch: 'full' },
-  { path: 'options/vwap', redirectTo: '/vwap', pathMatch: 'full' },
+  // { path: 'options/vwap', redirectTo: '/vwap', pathMatch: 'full' },
   { path: 'option-chain', component: OptionChainComponent },
   { path: 'oi-analysis', component: OIAnalysisComponent },
   { path: 'strike-pcr', component: StrikePcrComponent },
