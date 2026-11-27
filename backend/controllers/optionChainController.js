@@ -88,27 +88,16 @@ const getLiveOptionChain = async (req, res, next) => {
     const { symbol } = req.params;
     const { expiry, limit } = req.query;
 
-    console.log("RRRRRRRRRRRRR", symbol);
+    const upperSymbol = (symbol || 'NIFTY').toUpperCase().trim();
 
-    const upperSymbol = symbol.toUpperCase();
+    // Fetch live data directly from official NSE API
+    const nseData = await nseApiService.getOptionChainData(upperSymbol, expiry || null);
 
-    // Try fetching live data from NSE API
-    let nseData = await nseApiService.getOptionChainData(upperSymbol, expiry || null);
-
-    // If NSE API is unavailable (blocked by bot management, network error, etc.),
-    // fall back to mock data so the live mode still returns usable data.
-    // This ensures the AI analysis (max pain, PCR, sentiment, etc.) always has data.
     if (!nseData || !nseData.data || nseData.data.length === 0) {
-      console.warn(`⚠️ NSE API unavailable for ${upperSymbol}, falling back to mock data for live mode`);
-      const mockData = await marketDataService.fetchFromMarketAPI(upperSymbol, expiry || null);
-      nseData = {
-        data: mockData.data,
-        underlyingPrice: mockData.underlyingPrice,
-        timestamp: mockData.timestamp,
-        expiryDates: mockData.expiryDates || [],
-        selectedExpiry: expiry || (mockData.expiryDates?.[0]) || null,
-        source: 'mock',
-      };
+      return res.status(502).json({
+        success: false,
+        error: `Unable to fetch live option chain data from NSE API for ${upperSymbol}`,
+      });
     }
 
     // Transform data for frontend consumption
@@ -124,7 +113,7 @@ const getLiveOptionChain = async (req, res, next) => {
 
     res.json({
       success: true,
-      source: nseData.source || 'nse',
+      source: nseData.source || 'nse-live',
       expiryDates: nseData.expiryDates || [],
       selectedExpiry: nseData.selectedExpiry || null,
       data: transformed,
@@ -135,10 +124,7 @@ const getLiveOptionChain = async (req, res, next) => {
 };
 
 /**
- * Get all snapshots for an index.
- * GET /api/option-chain/:symbol/snapshots
- */
-const getSnapshots = async (req, res, next) => {
+ * const getSnapshots = async (req, res, next) => {
   try {
     const { symbol } = req.params;
     const { limit = 50, offset = 0 } = req.query;
@@ -384,6 +370,8 @@ const getHistoricalPrices = async (req, res, next) => {
  */
 const getNSEUnderlyingPrice = async (req, res, next) => {
   try {
+    console.log("11111111111111111", res);
+
     const { symbol } = req.params;
     const upperSymbol = symbol.toUpperCase();
 
@@ -484,69 +472,52 @@ const OFFICIAL_EXPIRIES = [];
 const getExpiries = async (req, res, next) => {
   try {
     const { symbol } = req.params;
-    const upperSymbol = symbol.toUpperCase();
+    const upperSymbol = (symbol || 'NIFTY').toUpperCase().trim();
 
-    let expiries = await nseApiService.getExpiries(upperSymbol);
-    let nearestExpiry = null;
+    const expiries = await nseApiService.getExpiryDates(upperSymbol);
 
     if (!expiries || expiries.length === 0) {
-      expiries = OFFICIAL_EXPIRIES;
-    } else {
-      nearestExpiry = await nseApiService.getNearestExpiry(upperSymbol);
+      return res.status(502).json({
+        success: false,
+        error: `Unable to fetch expiry dates for ${upperSymbol} from NSE API`,
+      });
     }
+
+    const nearestExpiry = expiries[0];
 
     res.json({
       success: true,
-      source: 'nse',
+      source: 'nse-live',
       count: expiries.length,
       data: expiries,
-      nearestExpiry: nearestExpiry || expiries[0] || null,
+      nearestExpiry,
     });
   } catch (error) {
-    res.json({
-      success: true,
-      source: 'nse',
-      count: OFFICIAL_EXPIRIES.length,
-      data: OFFICIAL_EXPIRIES,
-      nearestExpiry: OFFICIAL_EXPIRIES[0],
-    });
+    next(error);
   }
 };
 
 /**
  * Get full contract info (strike prices + expiry dates) for an index from NSE.
  * GET /api/strike-prices/:symbol/contract-info
- *
- * Fetches the complete contract information from the NSE India
- * option-chain-indices API.
  */
 const getContractInfo = async (req, res, next) => {
   try {
     const { symbol } = req.params;
-    const upperSymbol = symbol.toUpperCase();
+    const upperSymbol = (symbol || 'NIFTY').toUpperCase().trim();
 
-    let contractInfo = await nseApiService.getContractInfo(upperSymbol);
+    const contractInfo = await nseApiService.getContractInfo(upperSymbol);
 
     if (!contractInfo) {
-      const isNifty = upperSymbol === 'NIFTY';
-      const base = isNifty ? 24250 : 55000;
-      const step = isNifty ? 50 : 100;
-      const strikes = [];
-      for (let i = -15; i <= 15; i++) {
-        strikes.push(base + i * step);
-      }
-
-      contractInfo = {
-        symbol: upperSymbol,
-        strikePrices: strikes,
-        expiryDates: OFFICIAL_EXPIRIES,
-        timestamp: new Date().toISOString(),
-      };
+      return res.status(502).json({
+        success: false,
+        error: `Unable to fetch contract info for ${upperSymbol} from NSE API`,
+      });
     }
 
     res.json({
       success: true,
-      source: 'nse',
+      source: 'nse-live',
       data: contractInfo,
     });
   } catch (error) {
@@ -555,15 +526,7 @@ const getContractInfo = async (req, res, next) => {
 };
 
 /**
- * Transform raw option chain data into a structured format for the frontend.
- * Organizes data by strike price with CE and PE side by side.
- *
- * @param {Object} chain - Raw option chain data
- * @param {number} limit - Maximum number of strikes to return
- * @param {string} symbol - Index symbol
- * @returns {Object}
- */
-const transformOptionChain = (chain, limit, symbol) => {
+ * const transformOptionChain = (chain, limit, symbol) => {
   const { data, underlyingPrice, timestamp, snapshotId, indexId } = chain;
 
   // Group by strike price

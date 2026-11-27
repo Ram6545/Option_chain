@@ -802,19 +802,52 @@ export class OptionChainComponent implements OnInit, OnDestroy {
   });
 
   /**
-   * Automatically scroll the table container smoothly to center on the ATM (current strike price) row
+   * Automatically scroll the table container smoothly to center on the ATM (current strike price) row.
+   * NOTE: We scroll the .table-scroll-wrapper container directly rather than calling atmRow.scrollIntoView()
+   * to ensure the browser window does not scroll down and hide the top controls/nav bar.
    */
   scrollToATMStrike(): void {
+    const doScroll = () => {
+      const container = document.querySelector('.table-scroll-wrapper') as HTMLElement;
+      const atmRow = document.getElementById('atm-strike-row') as HTMLElement;
+
+      if (container && atmRow) {
+        // Calculate offset relative to table-scroll-wrapper container
+        const containerRect = container.getBoundingClientRect();
+        const rowRect = atmRow.getBoundingClientRect();
+        const currentScrollTop = container.scrollTop;
+        const relativeTop = (rowRect.top - containerRect.top) + currentScrollTop;
+        const targetScrollTop = Math.max(0, relativeTop - (container.clientHeight / 2) + (rowRect.height / 2));
+
+        container.scrollTo({
+          top: targetScrollTop,
+          behavior: 'smooth',
+        });
+        return true;
+      }
+      return false;
+    };
+
+    // Keep the browser window itself firmly at the top (scrollY = 0)
+    if (typeof window !== 'undefined' && window.scrollY > 0) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    }
+
     setTimeout(() => {
-      const atmRow = document.getElementById('atm-strike-row');
-      if (atmRow) {
-        atmRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (!doScroll()) {
+        setTimeout(doScroll, 200);
       }
     }, 250);
   }
 
   ngOnInit(): void {
     console.log('[ngOnInit] Initializing Option Chain...');
+    if (typeof window !== 'undefined') {
+      if ('scrollRestoration' in history) {
+        history.scrollRestoration = 'manual';
+      }
+      window.scrollTo(0, 0);
+    }
     this.loadIndices();
     this.loadStrikePrices();
     this.loadNSEUnderlyingPrice();
@@ -887,15 +920,20 @@ export class OptionChainComponent implements OnInit, OnDestroy {
         this.optionChainData.set(response.data);
         if (response.expiryDates && response.expiryDates.length > 0) {
           const rawList = response.expiryDates;
-          const validExpiries = rawList.filter((e: string) => this.isCurrentOrFutureExpiry(e));
-          const listToUse = validExpiries.length > 0 ? validExpiries : rawList;
+          const sorted = this.sortExpiriesChronologically(rawList);
+          const validExpiries = sorted.filter((e: string) => this.isCurrentOrFutureExpiry(e));
+          const listToUse = validExpiries.length > 0 ? validExpiries : sorted;
           this.expiries.set(listToUse);
 
-          const defaultExp = response.selectedExpiry || listToUse[0];
-          if (!this.nearestExpiry()) {
-            this.nearestExpiry.set(listToUse[0]);
-          }
-          if (!this.selectedExpiry()) {
+          const nearest = listToUse[0];
+          this.nearestExpiry.set(nearest);
+
+          // Preserve currently selected expiry if still valid; otherwise auto-select nearest
+          const currentSelected = this.selectedExpiry();
+          if (!currentSelected || !listToUse.includes(currentSelected)) {
+            const defaultExp = (response.selectedExpiry && listToUse.includes(response.selectedExpiry))
+              ? response.selectedExpiry
+              : nearest;
             this.selectedExpiry.set(defaultExp);
           }
         }
@@ -940,8 +978,8 @@ export class OptionChainComponent implements OnInit, OnDestroy {
   }
 
   private parseExpiryDate(dateStr: string): Date | null {
-    if (!dateStr) return null;
-    const parts = dateStr.split('-');
+    if (!dateStr || typeof dateStr !== 'string') return null;
+    const parts = dateStr.trim().split('-');
     if (parts.length !== 3) {
       const d = new Date(dateStr);
       return isNaN(d.getTime()) ? null : d;
@@ -958,31 +996,45 @@ export class OptionChainComponent implements OnInit, OnDestroy {
       const d = new Date(dateStr);
       return isNaN(d.getTime()) ? null : d;
     }
-    return new Date(year, month, day);
+    return new Date(Date.UTC(year, month, day, 0, 0, 0, 0));
+  }
+
+  private getExpiryTimestamp(dateStr: string): number {
+    const d = this.parseExpiryDate(dateStr);
+    return d ? d.getTime() : Infinity;
+  }
+
+  private sortExpiriesChronologically(expiries: string[]): string[] {
+    if (!Array.isArray(expiries)) return [];
+    const unique = Array.from(new Set(expiries.map((e) => (typeof e === 'string' ? e.trim() : '')).filter(Boolean)));
+    return unique.sort((a, b) => this.getExpiryTimestamp(a) - this.getExpiryTimestamp(b));
   }
 
   private isCurrentOrFutureExpiry(dateStr: string): boolean {
     const d = this.parseExpiryDate(dateStr);
     if (!d || isNaN(d.getTime())) return true;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    return d >= today;
+    const now = new Date();
+    const istOffsetMs = 5.5 * 60 * 60 * 1000;
+    const istNow = new Date(now.getTime() + istOffsetMs);
+    const todayIstStart = Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth(), istNow.getUTCDate(), 0, 0, 0, 0);
+    return d.getTime() >= todayIstStart;
   }
 
   loadExpiries(onComplete?: (selectedExp: string) => void): void {
     this.isExpiriesLoading.set(true);
     this.optionChainService.getExpiries(this.selectedSymbol()).subscribe({
       next: (response: ExpiriesResponse) => {
-        const rawList = response.data || [];
-        const validExpiries = rawList.filter((exp) => this.isCurrentOrFutureExpiry(exp));
-        const listToUse = validExpiries.length > 0 ? validExpiries : rawList;
+        const rawList = Array.isArray(response?.data) ? response.data : [];
+        const sorted = this.sortExpiriesChronologically(rawList);
+        const validExpiries = sorted.filter((exp) => this.isCurrentOrFutureExpiry(exp));
+        const listToUse = validExpiries.length > 0 ? validExpiries : sorted;
 
         console.log('[loadExpiries] Fetched Expiries for', this.selectedSymbol(), ':', listToUse);
 
         let activeExp = this.selectedExpiry();
         if (listToUse.length > 0) {
           this.expiries.set(listToUse);
-          const nearest = response.nearestExpiry || listToUse[0];
+          const nearest = listToUse[0];
           this.nearestExpiry.set(nearest);
           if (!activeExp || !listToUse.includes(activeExp)) {
             activeExp = nearest;

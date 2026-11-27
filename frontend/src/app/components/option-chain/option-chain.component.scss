@@ -1,14 +1,25 @@
 // Option Chain Component Styling - Matched to Exact Design
+:host {
+  display: block;
+  height: calc(100vh - 54px);
+  max-height: calc(100vh - 54px);
+  overflow: hidden;
+}
+
 .option-chain-page {
   background-color: #ffffff;
   color: #1e293b;
   font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  min-height: 100%;
+  height: 100%;
   width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 // STICKY TOP HEADER CONTAINER
 .sticky-header-container {
+  flex-shrink: 0;
   background: #ffffff;
   border-bottom: 1px solid #e2e8f0;
 }
@@ -843,7 +854,8 @@
 // 3. TABLE STYLES - High Density Financial Layout
 .table-scroll-wrapper {
   width: 100%;
-  height: calc(100vh - 122px);
+  flex: 1;
+  min-height: 0;
   overflow-x: auto;
   overflow-y: auto;
   scroll-behavior: smooth;
@@ -1617,6 +1629,7 @@
 
 // 5. LOADING & ERROR STATES
 .loading-state-container {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1632,6 +1645,7 @@
 }
 
 .error-container {
+  flex: 1;
   padding: 16px;
 
   .error-banner {
@@ -1649,6 +1663,7 @@
 
 // 6. BOTTOM DEMO BAR
 .bottom-demo-bar {
+  flex-shrink: 0;
   background: #f1eed9;
   border-top: 1px solid #fde68a;
   padding: 8px 18px;

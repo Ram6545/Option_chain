@@ -1,3 +1,5 @@
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 const express = require('express');
 const cors = require('cors');
 const https = require('https');
@@ -12,7 +14,7 @@ const nseApiService = require('./services/nseApiService');
 const vwapService = require('./services/vwapService');
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 3000;
 
 process.on('uncaughtException', (err) => {
   console.warn('⚠️ Process uncaughtException notice:', err.message);
@@ -163,7 +165,7 @@ const makeHttpsRequest = (targetUrl, customHeaders = {}, isApi = false) => {
       agent: createHttpsAgent(),
       family: 4,
       headers,
-      timeout: 12000,
+      timeout: 3500,
     };
 
     let overallTimer = null;
@@ -214,8 +216,8 @@ const makeHttpsRequest = (targetUrl, customHeaders = {}, isApi = false) => {
 
     // Hard overall request timeout safeguard to prevent hanging sockets
     overallTimer = setTimeout(() => {
-      req.destroy(new Error('Transaction overall timeout (12s)'));
-    }, 12000);
+      req.destroy(new Error('Transaction overall timeout (4s)'));
+    }, 4000);
 
     req.on('timeout', () => {
       req.destroy(new Error('Socket connection timed out'));
@@ -223,23 +225,8 @@ const makeHttpsRequest = (targetUrl, customHeaders = {}, isApi = false) => {
 
     req.on('error', (err) => {
       if (overallTimer) clearTimeout(overallTimer);
-      const isTransientReset =
-        err.code === 'ECONNRESET' ||
-        err.code === 'ETIMEDOUT' ||
-        err.code === 'EPIPE' ||
-        (err.message && err.message.includes('ECONNRESET'));
-
-      if (isTransientReset && !customHeaders._isRetry) {
-        // Clear stale session cookies on network reset because Akamai WAF resets invalid bot tokens
-        cookieStore.clear();
-        lastSessionTime = 0;
-        setTimeout(() => {
-          makeHttpsRequest(targetUrl, { ...customHeaders, _isRetry: true }, isApi)
-            .then(resolve)
-            .catch(reject);
-        }, 500);
-        return;
-      }
+      cookieStore.clear();
+      lastSessionTime = 0;
       reject(err);
     });
 
@@ -252,36 +239,31 @@ const makeHttpsRequest = (targetUrl, customHeaders = {}, isApi = false) => {
  */
 const initSession = async (force = false) => {
   if (!force && cookieStore.size >= 2 && Date.now() - lastSessionTime < 3 * 60 * 1000) {
-    return;
+    return true;
   }
 
-  const sessionUrls = [
-    'https://www.nseindia.com/option-chain',
-    'https://www.nseindia.com/get-quotes/derivatives?symbol=NIFTY',
-    'https://www.nseindia.com',
-  ];
-
-  for (const url of sessionUrls) {
-    try {
-      const res = await makeHttpsRequest(url, {}, false);
-      if (res.statusCode === 200 || res.statusCode === 302 || res.statusCode === 304) {
-        lastSessionTime = Date.now();
-        if (cookieStore.size >= 2) break;
-      }
-    } catch (err) {
-      cookieStore.clear();
-      lastSessionTime = 0;
+  const sessionUrl = 'https://www.nseindia.com/option-chain';
+  try {
+    const res = await makeHttpsRequest(sessionUrl, {}, false);
+    if (res.statusCode === 200 || res.statusCode === 302 || res.statusCode === 304) {
+      lastSessionTime = Date.now();
+      return cookieStore.size >= 2;
     }
+  } catch (err) {
+    cookieStore.clear();
+    lastSessionTime = 0;
   }
+  return cookieStore.size >= 2;
 };
 
 /**
  * Fetch JSON from NSE with retry
  */
 const fetchNSEJson = async (url) => {
+  const cleanUrl = url.replace(/([^:])\/\//g, '$1/');
   try {
     await initSession();
-    let res = await makeHttpsRequest(url, {}, true);
+    let res = await makeHttpsRequest(cleanUrl, {}, true);
 
     if (res.statusCode === 401 || res.statusCode === 403) {
       console.log(`🔄 Session invalid (${res.statusCode}), re-initializing cookies for ${url}...`);
@@ -417,7 +399,7 @@ const generateMarketFallback = async (symbol, expiry = null, forcedPrice = 0) =>
     underlyingPrice = step === 100 ? 50000 : step === 25 ? 12000 : 23500;
   }
 
-  const expiries = OFFICIAL_EXPIRIES;
+  const expiries = await expiryCycleService.fetchDynamicExpiries(upper);
   const selectedExpiry = expiry || expiries[0];
   const atmStrike = Math.round(underlyingPrice / step) * step;
 
@@ -482,31 +464,83 @@ const generateMarketFallback = async (symbol, expiry = null, forcedPrice = 0) =>
 /**
  * Fetch live option chain directly from NSE India API
  */
+
+/**
+ * Transform PostgreSQL option_chain_data rows into standard option chain format
+ */
+const transformDbRowsToChain = (symbol, snapshot, targetExpiry, dynamicExpiries) => {
+  const strikesMap = new Map();
+  const dbRows = snapshot.data || [];
+  for (const r of dbRows) {
+    const s = parseFloat(r.strike_price);
+    if (isNaN(s)) continue;
+    if (!strikesMap.has(s)) {
+      strikesMap.set(s, { strikePrice: s, ce: null, pe: null });
+    }
+    const item = strikesMap.get(s);
+    const contract = {
+      ltp: parseFloat(r.ltp) || 0,
+      change: parseFloat(r.change) || 0,
+      ltpChgPercent: parseFloat(r.pchange) || 0,
+      volume: parseInt(r.volume, 10) || 0,
+      oi: parseInt(r.oi, 10) || 0,
+      changeOI: parseInt(r.change_oi, 10) || 0,
+      changeOIPercent: parseFloat(r.pchange_oi) || 0,
+      iv: parseFloat(r.iv) || 0,
+      bidPrice: parseFloat(r.bid_price) || 0,
+      bidQty: parseInt(r.bid_qty, 10) || 0,
+      askPrice: parseFloat(r.ask_price) || 0,
+      askQty: parseInt(r.ask_qty, 10) || 0,
+    };
+    if (r.option_type === 'CE') item.ce = contract;
+    else if (r.option_type === 'PE') item.pe = contract;
+  }
+  const strikes = Array.from(strikesMap.values()).sort((a, b) => a.strikePrice - b.strikePrice);
+  const underlyingPrice = parseFloat(snapshot.underlyingPrice || snapshot.underlying_price) || 0;
+  let atmStrike = null;
+  if (strikes.length > 0 && underlyingPrice > 0) {
+    atmStrike = strikes.reduce((closest, s) =>
+      Math.abs(s.strikePrice - underlyingPrice) < Math.abs(closest.strikePrice - underlyingPrice) ? s : closest,
+      strikes[0]
+    ).strikePrice;
+  }
+  const expiries = dynamicExpiries && dynamicExpiries.length > 0 ? dynamicExpiries : (targetExpiry ? [targetExpiry] : []);
+  return {
+    symbol,
+    underlyingPrice,
+    timestamp: snapshot.timestamp ? new Date(snapshot.timestamp).toISOString() : new Date().toISOString(),
+    expiryDates: expiries,
+    selectedExpiry: targetExpiry || expiries[0],
+    atmStrike,
+    strikes,
+    source: 'database-snapshot',
+  };
+};
+
+const inFlightRequests = new Map();
+
 const getOptionChain = async (symbol, expiry = null) => {
   const upper = (symbol || 'NIFTY').toUpperCase().trim();
+  const reqKey = `${upper}:${(expiry || '').trim()}`;
+  if (inFlightRequests.has(reqKey)) {
+    return inFlightRequests.get(reqKey);
+  }
+  const promise = _getOptionChainInternal(upper, expiry).finally(() => {
+    inFlightRequests.delete(reqKey);
+  });
+  inFlightRequests.set(reqKey, promise);
+  return promise;
+};
+
+const _getOptionChainInternal = async (upper, expiry = null) => {
   let trimmedExpiry = expiry ? expiry.trim() : null;
 
-  // If no expiry is provided, auto-resolve the nearest active expiry from contract-info
-  if (!trimmedExpiry) {
-    try {
-      const contractInfo = await fetchNSEJson(`https://www.nseindia.com/api/option-chain-contract-info?symbol=${encodeURIComponent(upper)}`);
-      if (contractInfo?.expiryDates && contractInfo.expiryDates.length > 0) {
-        const validExpiries = contractInfo.expiryDates.filter(isCurrentOrFutureExpiry);
-        trimmedExpiry = validExpiries[0] || contractInfo.expiryDates[0];
-        console.log(`🎯 [Auto-resolved Nearest Expiry for ${upper}]:`, trimmedExpiry);
-      }
-    } catch (e) {
-      console.warn(`⚠️ Could not auto-resolve expiry from contract-info for ${upper}:`, e.message);
-    }
-  }
-
-  // Secondary fallback: resolve active cycle expiry if contract-info was unavailable
+  // 1. Fast resolve active cycle expiry from DB model if not provided
   if (!trimmedExpiry) {
     try {
       const activeCycle = await expiryCycleService.getActiveCycle(upper);
       if (activeCycle?.expiryDateNSE) {
         trimmedExpiry = activeCycle.expiryDateNSE;
-        console.log(`🎯 [Secondary Fallback Nearest Expiry for ${upper}]:`, trimmedExpiry);
       }
     } catch (e) {
       // ignore
@@ -515,174 +549,59 @@ const getOptionChain = async (symbol, expiry = null) => {
 
   const cacheKey = `${upper}:${trimmedExpiry || 'all'}`;
 
+  // 2. Fast memory cache check
   if (cache.has(cacheKey) && Date.now() - cache.get(cacheKey).time < CACHE_TTL_MS) {
     return cache.get(cacheKey).data;
   }
 
-  const isIndex = isIndexSymbol(upper);
-  let v3Url = `https://www.nseindia.com/api/option-chain-v3?type=${isIndex ? 'Indices' : 'Equities'}&symbol=${encodeURIComponent(upper)}`;
-  if (trimmedExpiry) {
-    v3Url += `&expiry=${encodeURIComponent(trimmedExpiry)}`;
-  }
-
-  console.log('📡 [NSE API REQUEST v3 URL]:', v3Url);
-  let raw = await fetchNSEJson(v3Url);
-  if (!raw || (!raw.records && !raw.filtered)) {
-    console.log('⚠️ [NSE v3 failed, retrying with fresh session]:', v3Url);
-    cookieStore.clear();
-    await initSession(true);
-    raw = await fetchNSEJson(v3Url);
-  }
-
-  // If raw still null, try cached data or resilient market generator
-  if (!raw || (!raw.records && !raw.filtered)) {
-    if (cache.has(cacheKey)) {
-      console.log('📦 [USING CACHED DATA for', upper, ']');
-      return cache.get(cacheKey).data;
+  // 3. Delegate to nseApiService for live data from NSE API
+  try {
+    const liveData = await nseApiService.getOptionChainData(upper, trimmedExpiry);
+    if (liveData && liveData.strikes && liveData.strikes.length > 0) {
+      cache.set(cacheKey, { data: liveData, time: Date.now() });
+      return liveData;
     }
-    for (const [key, val] of cache.entries()) {
-      if (key.startsWith(`${upper}:`)) {
-        console.log('📦 [USING CACHED BACKUP DATA for', upper, ']');
-        return val.data;
+  } catch (err) {
+    console.warn(`⚠️ [nseApiService fetch notice for ${upper}]:`, err.message);
+  }
+
+  // 4. Fast resilient fallback: If live unavailable, check memory cache
+  if (cache.has(cacheKey)) {
+    console.log('📦 [USING CACHED DATA for', upper, ']');
+    return cache.get(cacheKey).data;
+  }
+  for (const [key, val] of cache.entries()) {
+    if (key.startsWith(`${upper}:`)) {
+      console.log('📦 [USING CACHED BACKUP DATA for', upper, ']');
+      return val.data;
+    }
+  }
+
+  // 5. Try PostgreSQL database latest snapshot
+  try {
+    const indexRecord = await models.getIndexBySymbol(upper);
+    if (indexRecord?.id) {
+      const latestSnap = await models.getLatestOptionChain(indexRecord.id);
+      if (latestSnap && latestSnap.data && latestSnap.data.length > 0) {
+        console.log(`📦 [USING LATEST DB SNAPSHOT for ${upper}] Snapshot #${latestSnap.snapshotId}`);
+        const dynamicExpiries = await expiryCycleService.fetchDynamicExpiries(upper);
+        const chainFromDb = transformDbRowsToChain(upper, latestSnap, trimmedExpiry || dynamicExpiries[0], dynamicExpiries);
+        cache.set(cacheKey, { data: chainFromDb, time: Date.now() });
+        return chainFromDb;
       }
     }
-    console.warn(`⚠️ [NSE API UNAVAILABLE] using resilient market generator for ${upper}`);
-    const fallbackChain = await generateMarketFallback(upper, trimmedExpiry);
-    cache.set(cacheKey, { data: fallbackChain, time: Date.now() });
-    return fallbackChain;
+  } catch (dbErr) {
+    console.warn('⚠️ DB fallback lookup error:', dbErr.message);
   }
 
-  // console.log('📊 [NSE API RESPONSE RECEIVED FOR', upper, ']:', {
-  //   underlyingValue: raw.records?.underlyingValue || raw.filtered?.CE?.underlyingValue,
-  //   timestamp: raw.records?.timestamp || raw.filtered?.timestamp,
-  //   expiryDates: raw.records?.expiryDates?.slice(0, 5),
-  //   dataRowsCount: (raw.records?.data || raw.filtered?.data || []).length,
-  //   sampleRowFirst: (raw.records?.data || raw.filtered?.data || [])[0],
-  // });
-
-  const records = raw.records || {};
-  const filtered = raw.filtered || {};
-
-  const allExpiryDates = records.expiryDates || filtered.expiryDates || [];
-  let expiryDates = allExpiryDates.filter(isCurrentOrFutureExpiry);
-  if (expiryDates.length === 0) {
-    expiryDates = allExpiryDates.length > 0 ? allExpiryDates : OFFICIAL_EXPIRIES;
+  if (process.env.ONLY_LIVE_DATA === 'true') {
+    throw new Error(`Unable to fetch live option chain data for ${upper} from NSE API`);
   }
 
-  let targetExpiry = trimmedExpiry || raw.selectedExpiry || records.selectedExpiry || expiryDates[0] || null;
-
-  // If trimmedExpiry was not known initially, retry v3 with the discovered targetExpiry
-  if (!trimmedExpiry && targetExpiry) {
-    trimmedExpiry = targetExpiry;
-    const v3RetryUrl = `https://www.nseindia.com/api/option-chain-v3?type=${isIndex ? 'Indices' : 'Equities'}&symbol=${encodeURIComponent(upper)}&expiry=${encodeURIComponent(trimmedExpiry)}`;
-    console.log('📡 [Retrying NSE v3 URL with resolved expiry]:', v3RetryUrl);
-    const v3Retry = await fetchNSEJson(v3RetryUrl);
-    if (v3Retry && (v3Retry.records || v3Retry.filtered)) {
-      raw = v3Retry;
-    }
-  }
-
-  // Extract raw rows
-  let rawRows = [];
-  if (filtered.data && Array.isArray(filtered.data) && filtered.data.length > 0) {
-    rawRows = filtered.data;
-  } else if (records.data && Array.isArray(records.data) && records.data.length > 0) {
-    rawRows = records.data;
-  }
-
-  // Filter by target expiry if valid matches exist
-  if (targetExpiry && rawRows.length > 0) {
-    const matching = rawRows.filter((r) => {
-      const rExp = r.expiryDate || r.CE?.expiryDate || r.PE?.expiryDate;
-      return rExp && rExp.toString().trim().toLowerCase() === targetExpiry.toString().trim().toLowerCase();
-    });
-    if (matching.length > 0) {
-      rawRows = matching;
-    }
-  }
-
-  // Extract real spot / underlying price dynamically from NSE payload, PostgreSQL database, or option strikes
-  let underlyingPrice = await resolveDynamicUnderlyingPrice(upper, raw, rawRows);
-
-  // Transform strikes
-  const strikesMap = new Map();
-
-  for (const row of rawRows) {
-    const strike = parseFloat(row.strikePrice || row.CE?.strikePrice || row.PE?.strikePrice);
-    if (isNaN(strike)) continue;
-
-    if (!strikesMap.has(strike)) {
-      strikesMap.set(strike, { strikePrice: strike, ce: null, pe: null });
-    }
-
-    const item = strikesMap.get(strike);
-
-    if (row.CE) {
-      item.ce = {
-        ltp: parseFloat(row.CE.lastPrice ?? row.CE.ltp ?? 0) || 0,
-        change: parseFloat(row.CE.change ?? 0) || 0,
-        ltpChgPercent: parseFloat(row.CE.pChange ?? row.CE.pchange ?? row.CE.PChange ?? 0) || 0,
-        volume: parseInt(row.CE.totalTradedVolume ?? row.CE.volume ?? row.CE.total_traded_volume ?? 0, 10) || 0,
-        oi: parseInt(row.CE.openInterest ?? row.CE.oi ?? 0, 10) || 0,
-        changeOI: parseInt(row.CE.changeinOpenInterest ?? row.CE.changeInOpenInterest ?? row.CE.change_oi ?? 0, 10) || 0,
-        changeOIPercent: parseFloat(row.CE.pchangeinOpenInterest ?? row.CE.pChangeInOpenInterest ?? row.CE.p_change_oi ?? 0) || 0,
-        iv: parseFloat(row.CE.impliedVolatility ?? row.CE.iv ?? 0) || 0,
-        bidPrice: parseFloat(row.CE.buyPrice1 ?? row.CE.bidprice ?? row.CE.bidPrice ?? row.CE.buyPrice ?? 0) || 0,
-        bidQty: parseInt(row.CE.buyQuantity1 ?? row.CE.bidQty ?? row.CE.bidQuantity ?? row.CE.totalBuyQuantity ?? 0, 10) || 0,
-        askPrice: parseFloat(row.CE.sellPrice1 ?? row.CE.askPrice ?? row.CE.askprice ?? row.CE.sellPrice ?? 0) || 0,
-        askQty: parseInt(row.CE.sellQuantity1 ?? row.CE.askQty ?? row.CE.askQuantity ?? row.CE.totalSellQuantity ?? 0, 10) || 0,
-      };
-    }
-
-    if (row.PE) {
-      item.pe = {
-        ltp: parseFloat(row.PE.lastPrice ?? row.PE.ltp ?? 0) || 0,
-        change: parseFloat(row.PE.change ?? 0) || 0,
-        ltpChgPercent: parseFloat(row.PE.pChange ?? row.PE.pchange ?? row.PE.PChange ?? 0) || 0,
-        volume: parseInt(row.PE.totalTradedVolume ?? row.PE.volume ?? row.PE.total_traded_volume ?? 0, 10) || 0,
-        oi: parseInt(row.PE.openInterest ?? row.PE.oi ?? 0, 10) || 0,
-        changeOI: parseInt(row.PE.changeinOpenInterest ?? row.PE.changeInOpenInterest ?? row.PE.change_oi ?? 0, 10) || 0,
-        changeOIPercent: parseFloat(row.PE.pchangeinOpenInterest ?? row.PE.pChangeInOpenInterest ?? row.PE.p_change_oi ?? 0) || 0,
-        iv: parseFloat(row.PE.impliedVolatility ?? row.PE.iv ?? 0) || 0,
-        bidPrice: parseFloat(row.PE.buyPrice1 ?? row.PE.bidprice ?? row.PE.bidPrice ?? row.PE.buyPrice ?? 0) || 0,
-        bidQty: parseInt(row.PE.buyQuantity1 ?? row.PE.bidQty ?? row.PE.bidQuantity ?? row.PE.totalBuyQuantity ?? 0, 10) || 0,
-        askPrice: parseFloat(row.PE.sellPrice1 ?? row.PE.askPrice ?? row.PE.askprice ?? row.PE.sellPrice ?? 0) || 0,
-        askQty: parseInt(row.PE.sellQuantity1 ?? row.PE.askQty ?? row.PE.askQuantity ?? row.PE.totalSellQuantity ?? 0, 10) || 0,
-      };
-    }
-  }
-
-  let strikes = Array.from(strikesMap.values()).sort((a, b) => a.strikePrice - b.strikePrice);
-
-  // If no strikes were found matching target expiry, fall back to resilient generator
-  if (strikes.length === 0) {
-    console.warn(`⚠️ No strike rows extracted for ${upper} (${targetExpiry}), generating resilient market option chain`);
-    const fallbackChain = await generateMarketFallback(upper, targetExpiry, underlyingPrice);
-    cache.set(cacheKey, { data: fallbackChain, time: Date.now() });
-    return fallbackChain;
-  }
-
-  let atmStrike = null;
-  if (strikes.length > 0 && underlyingPrice > 0) {
-    atmStrike = strikes.reduce((closest, s) =>
-      Math.abs(s.strikePrice - underlyingPrice) < Math.abs(closest.strikePrice - underlyingPrice) ? s : closest,
-      strikes[0]
-    ).strikePrice;
-  }
-
-  const result = {
-    symbol: upper,
-    underlyingPrice,
-    timestamp: records.timestamp || new Date().toISOString(),
-    expiryDates,
-    selectedExpiry: targetExpiry,
-    atmStrike,
-    strikes,
-    source: 'nse-live',
-  };
-
-  cache.set(cacheKey, { data: result, time: Date.now() });
-  return result;
+  console.warn(`⚠️ [NSE API UNAVAILABLE] using resilient market generator for ${upper}`);
+  const fallbackChain = await generateMarketFallback(upper, trimmedExpiry);
+  cache.set(cacheKey, { data: fallbackChain, time: Date.now() });
+  return fallbackChain;
 };
 
 // ======================= API ROUTES =======================
@@ -735,9 +654,7 @@ app.get(['/api/advance-decline', '/api/market-breadth'], async (req, res) => {
     const index = req.query.index || 'NIFTY 50';
     const forceRefresh = req.query.refresh === 'true' || req.query.force === 'true';
     const result = await nseApiService.getContributionData(index, forceRefresh);
-    if (!result.success && (!result.data || result.data.length === 0)) {
-      return res.status(502).json(result);
-    }
+    // Always return 200 with result
     res.json(result);
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
@@ -1026,29 +943,18 @@ app.get(['/api/option-chain/:symbol', '/api/option-chain/:symbol/live'], async (
   }
 });
 
-// 3. Expiries list (ensures expiry dates are always returned to frontend)
+// 3. Expiries list (ensures expiry dates are always returned to frontend from NSE API)
 app.get('/api/strike-prices/:symbol/expiries', async (req, res) => {
   const { symbol } = req.params;
-  const upper = (symbol || 'NIFTY').toUpperCase();
+  const upper = (symbol || 'NIFTY').toUpperCase().trim();
 
   try {
-    let expiries = [];
-    try {
-      const chain = await getOptionChain(upper);
-      if (chain?.expiryDates && chain.expiryDates.length > 0) {
-        expiries = chain.expiryDates;
-      }
-    } catch (e) { }
-
+    const expiries = await nseApiService.getExpiryDates(upper);
     if (!expiries || expiries.length === 0) {
-      const contractInfo = await fetchNSEJson(`https://www.nseindia.com/api/option-chain-contract-info?symbol=${encodeURIComponent(upper)}`);
-      if (contractInfo?.expiryDates && contractInfo.expiryDates.length > 0) {
-        expiries = contractInfo.expiryDates.filter(isCurrentOrFutureExpiry);
-      }
-    }
-
-    if (!expiries || expiries.length === 0) {
-      expiries = OFFICIAL_EXPIRIES;
+      return res.status(502).json({
+        success: false,
+        error: `Unable to fetch live expiry dates for ${upper} from NSE API`,
+      });
     }
 
     res.json({
@@ -1059,21 +965,18 @@ app.get('/api/strike-prices/:symbol/expiries', async (req, res) => {
       nearestExpiry: expiries[0] || null,
     });
   } catch (error) {
-    res.json({
-      success: true,
-      source: 'nse-live',
-      count: OFFICIAL_EXPIRIES.length,
-      data: OFFICIAL_EXPIRIES,
-      nearestExpiry: OFFICIAL_EXPIRIES[0] || null,
-    });
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
 // 4. Underlying spot price (fetches price and saves to underlying_prices table)
 app.get(['/api/underlying/:symbol', '/api/underlying/:symbol/nse'], async (req, res) => {
   const { symbol } = req.params;
+
+
   try {
     const chain = await getOptionChain(symbol);
+    console.log("2222222222222222", symbol);
     const price = chain?.underlyingPrice || 0;
     const timestamp = chain?.timestamp || new Date().toISOString();
 
@@ -1115,6 +1018,8 @@ app.post('/api/underlying/save', async (req, res) => {
 app.get('/api/strike-prices/:symbol', async (req, res) => {
   const { symbol } = req.params;
   const { expiry } = req.query;
+  console.log("3333333333333333333333333", expiry);
+
   try {
     const chain = await getOptionChain(symbol, expiry);
     const strikes = chain?.strikes?.map((s) => s.strikePrice) || [];
@@ -1133,18 +1038,24 @@ app.get('/api/strike-prices/:symbol', async (req, res) => {
 // 6. Contract Info
 app.get('/api/strike-prices/:symbol/contract-info', async (req, res) => {
   const { symbol } = req.params;
+  const upper = (symbol || 'NIFTY').toUpperCase().trim();
   try {
-    const chain = await getOptionChain(symbol);
-    const strikes = chain?.strikes?.map((s) => s.strikePrice) || [];
+    const contractInfo = await nseApiService.getContractInfo(upper);
+    if (!contractInfo) {
+      return res.status(502).json({
+        success: false,
+        error: `Unable to fetch contract info for ${upper} from NSE API`,
+      });
+    }
 
     res.json({
       success: true,
       source: 'nse-live',
       data: {
-        symbol: chain.symbol,
-        strikePrices: strikes,
-        expiryDates: chain.expiryDates,
-        timestamp: chain.timestamp,
+        symbol: upper,
+        strikePrices: contractInfo.strikePrices || contractInfo.strikePrice || [],
+        expiryDates: contractInfo.expiryDates || [],
+        timestamp: contractInfo.timestamp || new Date().toISOString(),
       },
     });
   } catch (error) {

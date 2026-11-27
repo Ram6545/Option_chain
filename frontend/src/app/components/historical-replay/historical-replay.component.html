@@ -54,7 +54,11 @@
           <option [value]="5">±5 Strikes</option>
           <option [value]="10">±10 Strikes</option>
           <option [value]="15">±15 Strikes</option>
+          <option [value]="20">±20 Strikes</option>
           <option [value]="25">±25 Strikes</option>
+          <option [value]="30">±30 Strikes</option>
+          <option [value]="50">±50 Strikes</option>
+          <option [value]="999">All Strikes</option>
         </select>
       </div>
 
@@ -502,6 +506,26 @@
     <!-- Option Chain Grid (NSE Boxed Style with Yellow ITM Shading & 1st/2nd Max Highlights) -->
     <div class="table-responsive-container" *ngIf="currentStrikes().length > 0">
       <table class="replay-chain-table">
+        <colgroup>
+          <!-- CALLS (46.0%) -->
+          <col class="col-oi" style="width: 9.5%;">
+          <col class="col-chg-oi" style="width: 9.0%;">
+          <col class="col-vol" style="width: 9.5%;">
+          <col class="col-iv" style="width: 5.0%;">
+          <col class="col-ltp" style="width: 6.5%;">
+          <col class="col-net-chg" style="width: 6.5%;">
+
+          <!-- STRIKE (8.0%) -->
+          <col class="col-strike" style="width: 8.0%;">
+
+          <!-- PUTS (46.0%) -->
+          <col class="col-net-chg" style="width: 6.5%;">
+          <col class="col-ltp" style="width: 6.5%;">
+          <col class="col-iv" style="width: 5.0%;">
+          <col class="col-vol" style="width: 9.5%;">
+          <col class="col-chg-oi" style="width: 9.0%;">
+          <col class="col-oi" style="width: 9.5%;">
+        </colgroup>
         <thead>
           <tr class="super-header-row">
             <th colspan="6" class="super-call-header">CALLS</th>

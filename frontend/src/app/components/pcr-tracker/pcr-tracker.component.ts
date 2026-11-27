@@ -626,8 +626,8 @@ export class PCRTrackerComponent implements OnInit, AfterViewInit, OnDestroy {
           {
             label: 'Total Put OI (Support Floor)',
             data: putOIs,
-            borderColor: '#10b981',
-            backgroundColor: 'rgba(16, 185, 129, 0.12)',
+            borderColor: '#ef4444',
+            backgroundColor: 'rgba(239, 68, 68, 0.12)',
             borderWidth: 2.2,
             fill: true,
             tension: 0.25,
@@ -637,8 +637,8 @@ export class PCRTrackerComponent implements OnInit, AfterViewInit, OnDestroy {
           {
             label: 'Total Call OI (Resistance Ceiling)',
             data: callOIs,
-            borderColor: '#ef4444',
-            backgroundColor: 'rgba(239, 68, 68, 0.12)',
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.12)',
             borderWidth: 2.2,
             fill: true,
             tension: 0.25,

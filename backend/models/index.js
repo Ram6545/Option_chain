@@ -182,9 +182,22 @@ const createSnapshot = async (snapshotData) => {
 const insertOptionChainData = async (snapshotId, options) => {
   if (!snapshotId || !options || options.length === 0) return;
 
+  // Deduplicate options by strike_price and option_type to prevent duplicate keys in batch
+  const uniqueMap = new Map();
+  for (const opt of options) {
+    if (!opt) continue;
+    const strike = parseFloat(opt.strike_price);
+    const type = (opt.option_type || '').toUpperCase().trim();
+    if (isNaN(strike) || !type) continue;
+    const key = `${strike}_${type}`;
+    uniqueMap.set(key, { ...opt, strike_price: strike, option_type: type });
+  }
+  const uniqueOptions = Array.from(uniqueMap.values());
+  if (uniqueOptions.length === 0) return;
+
   const chunkSize = 25;
-  for (let i = 0; i < options.length; i += chunkSize) {
-    const chunk = options.slice(i, i + chunkSize);
+  for (let i = 0; i < uniqueOptions.length; i += chunkSize) {
+    const chunk = uniqueOptions.slice(i, i + chunkSize);
     const values = [];
     const params = [];
     let paramIndex = 1;
@@ -221,18 +234,46 @@ const insertOptionChainData = async (snapshotId, options) => {
         (snapshot_id, strike_price, option_type, ltp, change, pchange, volume, oi,
          change_oi, pchange_oi, iv, bid_price, bid_qty, ask_price, ask_qty)
       VALUES ${values.join(', ')}
+      ON CONFLICT (snapshot_id, strike_price, option_type)
+      DO UPDATE SET
+        ltp = EXCLUDED.ltp,
+        change = EXCLUDED.change,
+        pchange = EXCLUDED.pchange,
+        volume = EXCLUDED.volume,
+        oi = EXCLUDED.oi,
+        change_oi = EXCLUDED.change_oi,
+        pchange_oi = EXCLUDED.pchange_oi,
+        iv = EXCLUDED.iv,
+        bid_price = EXCLUDED.bid_price,
+        bid_qty = EXCLUDED.bid_qty,
+        ask_price = EXCLUDED.ask_price,
+        ask_qty = EXCLUDED.ask_qty
     `;
 
     try {
       await db.query(query, params);
     } catch (chunkErr) {
-      console.warn('⚠️ Chunk insert notice, inserting rows individually:', chunkErr.message);
+      console.warn('⚠️ Chunk insert notice, inserting rows individually with upsert:', chunkErr.message);
       for (const opt of chunk) {
         await db.query(
           `INSERT INTO option_chain_data
             (snapshot_id, strike_price, option_type, ltp, change, pchange, volume, oi,
              change_oi, pchange_oi, iv, bid_price, bid_qty, ask_price, ask_qty)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+           ON CONFLICT (snapshot_id, strike_price, option_type)
+           DO UPDATE SET
+             ltp = EXCLUDED.ltp,
+             change = EXCLUDED.change,
+             pchange = EXCLUDED.pchange,
+             volume = EXCLUDED.volume,
+             oi = EXCLUDED.oi,
+             change_oi = EXCLUDED.change_oi,
+             pchange_oi = EXCLUDED.pchange_oi,
+             iv = EXCLUDED.iv,
+             bid_price = EXCLUDED.bid_price,
+             bid_qty = EXCLUDED.bid_qty,
+             ask_price = EXCLUDED.ask_price,
+             ask_qty = EXCLUDED.ask_qty`,
           [
             snapshotId,
             parseFloat(opt.strike_price),
@@ -267,6 +308,8 @@ const insertUnderlyingPrice = async (indexId, price, timestamp = new Date()) => 
   const result = await db.query(
     `INSERT INTO underlying_prices (index_id, price, timestamp)
      VALUES ($1, $2, $3)
+     ON CONFLICT (index_id, timestamp)
+     DO UPDATE SET price = EXCLUDED.price
      RETURNING id, index_id, price, timestamp, created_at`,
     [indexId, price, timestamp]
   );
@@ -484,6 +527,20 @@ const initializeDatabase = async () => {
     await db.query(`CREATE INDEX IF NOT EXISTS idx_underlying_index ON underlying_prices(index_id);`);
     await db.query(`CREATE INDEX IF NOT EXISTS idx_underlying_timestamp ON underlying_prices(timestamp DESC);`);
     await db.query(`CREATE INDEX IF NOT EXISTS idx_pre_market_index ON pre_market_data(index_id);`);
+    await db.query(`CREATE UNIQUE INDEX IF NOT EXISTS uq_underlying_index_timestamp ON underlying_prices(index_id, timestamp);`);
+    await db.query(`CREATE UNIQUE INDEX IF NOT EXISTS uq_snapshots_index_expiry_timestamp ON option_chain_snapshots(index_id, COALESCE(expiry_date, '1970-01-01'::date), timestamp);`);
+    await db.query(`
+      DO $
+      BEGIN
+        IF NOT EXISTS (
+          SELECT 1 FROM pg_constraint WHERE conname = 'uq_chain_data_snapshot_strike_type'
+        ) THEN
+          ALTER TABLE option_chain_data 
+          ADD CONSTRAINT uq_chain_data_snapshot_strike_type 
+          UNIQUE (snapshot_id, strike_price, option_type);
+        END IF;
+      END $;
+    `);
   } catch (e) {}
 
   // 6. Insert / Upsert standard market indices

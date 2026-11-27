@@ -89,15 +89,8 @@ const fetchDynamicExpiries = async (symbol = 'NIFTY') => {
     console.warn(`⚠️ Could not fetch expiries from nseApiService for ${symbol}:`, err.message);
   }
 
-  // Fallback: calculate next Tuesdays dynamically based on today
-  const dynamicTuesdays = [];
-  const now = new Date();
-  for (let i = 0; i < 6; i++) {
-    const d = new Date(now);
-    d.setDate(now.getDate() + ((2 - now.getDay() + 7) % 7) + i * 7);
-    dynamicTuesdays.push(formatISOToNSE(toISODate(d)));
-  }
-  return dynamicTuesdays;
+  // Return empty array if not available from NSE API; do not fabricate weekday dates
+  return [];
 };
 
 /**

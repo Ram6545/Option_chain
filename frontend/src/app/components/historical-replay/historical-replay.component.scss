@@ -4,8 +4,8 @@
   padding: 2px 8px;
   background-color: #f1f5f9;
   color: #0f172a;
-  height: calc(100vh - 52px);
-  max-height: calc(100vh - 52px);
+  height: calc(100vh - 54px);
+  max-height: calc(100vh - 54px);
   overflow: hidden;
   font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   box-sizing: border-box;
@@ -14,7 +14,7 @@
 .historical-replay-container {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   width: 100%;
   max-width: 100%;
   height: 100%;
@@ -38,8 +38,9 @@
   border: 1px solid #cbd5e1;
   border-radius: 4px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
-  min-height: 25px;
-  height: 25px;
+  min-height: 22px;
+  height: 22px;
+  padding: 1px 6px;
   box-sizing: border-box;
   flex-shrink: 0;
 
@@ -65,14 +66,14 @@
     }
 
     .strip-select {
-      height: 21px;
-      font-size: 0.70rem;
+      height: 18px;
+      font-size: 0.65rem;
       font-weight: 750;
       color: #0f172a;
       background: #f8fafc;
       border: 1px solid #cbd5e1;
       border-radius: 3px;
-      padding: 0 4px;
+      padding: 0 3px;
       outline: none;
       cursor: pointer;
       transition: border-color 0.15s;
@@ -83,9 +84,9 @@
     }
 
     .strip-input {
-      height: 21px;
+      height: 18px;
       min-width: 115px;
-      font-size: 0.70rem;
+      font-size: 0.65rem;
       font-weight: 750;
       color: #0f172a;
       background: #f8fafc;
@@ -341,12 +342,14 @@
     background: #ffffff;
     border: 1px solid #e2e8f0;
     border-radius: 4px;
-    padding: 3px 8px;
+    padding: 1px 6px;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    height: 44px;
+    height: 32px;
+    min-height: 32px;
+    max-height: 32px;
     box-sizing: border-box;
 
     .metric-header {
@@ -382,7 +385,7 @@
         gap: 5px;
 
         .primary-val {
-          font-size: 1.15rem;
+          font-size: 0.95rem;
           font-weight: 850;
           color: #0f172a;
           font-family: 'Roboto Mono', monospace;
@@ -521,11 +524,11 @@
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 4px;
-  padding: 3px 8px;
+  padding: 1px 6px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   flex-shrink: 0;
 
   .playback-upper-row {
@@ -543,8 +546,8 @@
     flex-shrink: 0;
 
     .ctrl-btn {
-      width: 24px;
-      height: 24px;
+      width: 20px;
+      height: 20px;
       background: #f8fafc;
       border: 1px solid #cbd5e1;
       border-radius: 4px;
@@ -573,8 +576,8 @@
     }
 
     .play-fab-btn {
-      width: 28px;
-      height: 28px;
+      width: 22px;
+      height: 22px;
       border-radius: 50%;
       background: #059669;
       color: #ffffff;
@@ -631,7 +634,7 @@
       background: #f0fdf4;
       border: 1.5px solid #10b981;
       border-radius: 4px;
-      padding: 1px 16px;
+      padding: 0 8px;
       transition: all 0.2s ease;
 
       &.synced-active {
@@ -656,12 +659,12 @@
       }
 
       .clock-display {
-        font-size: 1.22rem;
+        font-size: 0.95rem;
         font-weight: 850;
         color: #0284c7;
         font-family: 'Roboto Mono', monospace;
-        letter-spacing: 0.04em;
-        line-height: 1.05;
+        letter-spacing: 0.02em;
+        line-height: 1;
       }
     }
 
@@ -979,7 +982,7 @@
 
     .timeline-slider-wrapper {
       position: relative;
-      height: 12px;
+      height: 8px;
       display: flex;
       align-items: center;
 
@@ -1076,7 +1079,7 @@
   background: #ffffff !important;
   border: 1px solid #cbd5e1;
   border-radius: 4px;
-  padding: 2px 6px;
+  padding: 1px 4px;
   position: relative;
   overflow: hidden;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
@@ -1088,8 +1091,9 @@
     flex-wrap: nowrap;
     gap: 6px;
     margin-bottom: 2px;
-    min-height: 22px;
-    height: 22px;
+    min-height: 18px;
+    height: 18px;
+    margin-bottom: 1px;
     flex-shrink: 0;
 
     .table-title-group {
@@ -1306,7 +1310,7 @@
   .table-responsive-container {
     flex: 1;
     min-height: 0;
-    overflow-x: auto;
+    overflow-x: hidden;
     overflow-y: auto;
     scroll-behavior: smooth;
     border: 1px solid #cbd5e1;
@@ -1317,12 +1321,12 @@
     box-sizing: border-box;
   }
 
-  /* Table Grid (Matched to Option Chain Bold & Clear Visible Design) */
+  /* Table Grid (Ultra-Compact High Density - Maximizes Visible Rows) */
   .replay-chain-table {
     width: 100%;
-    table-layout: auto;
+    table-layout: fixed;
     border-collapse: collapse;
-    font-size: 14px;
+    font-size: 11px;
     font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif;
     background: #ffffff;
 
@@ -1332,14 +1336,16 @@
       z-index: 25;
     }
 
-    /* Crisp borders matching option chain table */
+    /* Ultra-compact padding to show maximum rows */
     th, td {
       border: 1px solid #cbd5e1;
-      padding: 4px 7px;
+      padding: 1.5px 3px;
       white-space: nowrap;
       vertical-align: middle;
       box-sizing: border-box;
-      line-height: 1.3;
+      line-height: 1.15;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     /* Super Headers (CALLS / STRIKE / PUTS) */
@@ -1347,13 +1353,13 @@
       position: sticky;
       top: 0;
       z-index: 27;
-      font-size: 13px;
+      font-size: 10.5px;
       font-weight: 900;
       text-align: center;
-      letter-spacing: 0.05em;
-      padding: 5px 6px;
+      letter-spacing: 0.04em;
+      padding: 2px 3px;
       border: 1px solid #cbd5e1;
-      border-bottom: 2px solid #94a3b8;
+      border-bottom: 1.5px solid #94a3b8;
     }
 
     .super-call-header {
@@ -1377,17 +1383,19 @@
     /* Column Headers */
     .column-header-row th {
       position: sticky;
-      top: 28px;
+      top: 18px;
       z-index: 26;
       background: #f1f5f9;
       color: #0f172a;
       font-weight: 850;
-      font-size: 12.5px;
-      letter-spacing: 0.02em;
+      font-size: 9.5px;
+      letter-spacing: 0.01em;
       border: 1px solid #cbd5e1;
-      border-bottom: 2px solid #64748b;
+      border-bottom: 1.5px solid #64748b;
       text-align: right;
-      padding: 5px 7px;
+      padding: 2px 3px;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .th-call {
@@ -1399,8 +1407,8 @@
       background: #ebf5fb !important;
       color: #0f172a !important;
       font-weight: 900;
-      font-size: 13px;
-      padding: 5px 7px;
+      font-size: 10px;
+      padding: 2px 3px;
       border-left: 1.5px solid #cbd5e1 !important;
       border-right: 1.5px solid #cbd5e1 !important;
     }
@@ -1409,37 +1417,35 @@
       text-align: right;
     }
 
-    /* Data Rows */
+    /* Data Rows - Compact 20px height allows showing 15-20 rows */
     .chain-data-row {
       transition: background-color 0.1s ease;
-      height: 30px;
+      height: 20px;
       background-color: #ffffff;
 
       &:hover td {
         filter: brightness(0.97);
       }
 
-      /* Highlight Historical ATM Strike Row (Indigo border & soft indigo bg) */
+      /* Highlight Historical ATM Strike Row */
       &.atm-highlight-row {
         background-color: rgba(79, 70, 229, 0.08) !important;
-        border-top: 2px solid #4f46e5 !important;
-        border-bottom: 2px solid #4f46e5 !important;
+        border-top: 1.5px solid #4f46e5 !important;
+        border-bottom: 1.5px solid #4f46e5 !important;
 
         .td-strike-center {
-          box-shadow: inset 0 0 0 2px #4f46e5, 0 0 8px rgba(79, 70, 229, 0.35);
           background-color: #e0e7ff !important;
 
           .strike-link {
             color: #312e81 !important;
             font-weight: 950 !important;
-            font-size: 15px !important;
+            font-size: 11.5px !important;
           }
 
           .atm-tag {
             background: #4f46e5 !important;
             color: #ffffff !important;
             font-weight: 900 !important;
-            box-shadow: 0 1px 3px rgba(79, 70, 229, 0.4);
           }
         }
       }
@@ -1451,12 +1457,12 @@
       color: #0f172a;
     }
 
-    /* IN-THE-MONEY (ITM) Warm Cream Tint Shading (Exact Option Chain Style) */
+    /* IN-THE-MONEY (ITM) Warm Cream Tint Shading */
     .itm-cell {
       background-color: #f1eed9 !important;
     }
 
-    /* 1st Highest (Max 1) Highlight - Rich Emerald Green */
+    /* 1st Highest Highlight */
     .max-first-cell,
     &.itm-cell.max-first-cell {
       background-color: #bbf7d0 !important;
@@ -1464,7 +1470,7 @@
       font-weight: 900 !important;
     }
 
-    /* 2nd Highest (Max 2) Highlight - Bright Golden Yellow */
+    /* 2nd Highest Highlight */
     .max-second-cell,
     &.itm-cell.max-second-cell {
       background-color: #fef08a !important;
@@ -1475,25 +1481,25 @@
     .td-num {
       text-align: right;
       font-variant-numeric: tabular-nums;
-      font-size: 14px !important;
-      font-weight: 750 !important;
+      font-size: 11px !important;
+      font-weight: 700 !important;
       color: #0f172a;
-      padding: 4px 7px;
+      padding: 1.5px 3px;
     }
 
     /* Positive & Negative Values */
     .positive-val,
     &.positive-val {
       color: #16a34a !important;
-      font-weight: 850 !important;
-      font-size: 14px !important;
+      font-weight: 750 !important;
+      font-size: 11px !important;
     }
 
     .negative-val,
     &.negative-val {
       color: #dc2626 !important;
-      font-weight: 850 !important;
-      font-size: 14px !important;
+      font-weight: 750 !important;
+      font-size: 11px !important;
     }
 
     /* Value with Percentage Delta Badge */
@@ -1501,27 +1507,29 @@
       display: inline-flex;
       align-items: center;
       justify-content: flex-end;
-      gap: 4px;
+      gap: 2px;
       width: 100%;
+      overflow: hidden;
 
       &.put-side {
         justify-content: flex-end;
       }
 
       .cell-main-val {
-        font-weight: 750 !important;
-        font-size: 14px !important;
+        font-weight: 700 !important;
+        font-size: 11px !important;
         font-variant-numeric: tabular-nums;
+        white-space: nowrap;
       }
 
       .pct-delta-badge {
         display: inline-flex;
         align-items: center;
-        padding: 1px 3px;
+        padding: 0 2px;
         border-radius: 2px;
-        font-size: 9.5px;
+        font-size: 7.5px;
         font-weight: 800;
-        line-height: 1.15;
+        line-height: 1.1;
         white-space: nowrap;
         flex-shrink: 0;
 
@@ -1541,14 +1549,14 @@
 
     /* LTP Blue Link */
     .ltp-cell {
-      padding: 4px 7px;
+      padding: 1.5px 3px;
       text-align: right;
 
       .ltp-link {
         color: #0b5cab;
         text-decoration: underline;
-        font-weight: 850 !important;
-        font-size: 14px !important;
+        font-weight: 750 !important;
+        font-size: 11px !important;
         cursor: pointer;
         font-family: inherit;
 
@@ -1558,28 +1566,30 @@
       }
     }
 
-    /* Center Strike Column (Soft Ice Blue Tint) */
+    /* Center Strike Column */
     .td-strike-center {
       text-align: center;
       background-color: #ebf5fb !important;
       border-left: 1.5px solid #cbd5e1;
       border-right: 1.5px solid #cbd5e1;
-      padding: 4px 8px;
+      padding: 1.5px 3px;
 
       .strike-cell-wrap {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 4px;
+        gap: 2px;
         width: 100%;
+        overflow: hidden;
 
         .strike-link {
           color: #0b5cab;
           text-decoration: underline;
-          font-weight: 900 !important;
-          font-size: 14.5px !important;
+          font-weight: 850 !important;
+          font-size: 11.5px !important;
           cursor: pointer;
           font-family: inherit;
+          white-space: nowrap;
 
           &:hover {
             color: #003e7e;
@@ -1589,20 +1599,89 @@
         .atm-tag {
           background: #4f46e5;
           color: #ffffff;
-          font-size: 9px;
-          font-weight: 900;
-          padding: 1.5px 5px;
-          border-radius: 3px;
-          letter-spacing: 0.3px;
+          font-size: 7.5px;
+          font-weight: 850;
+          padding: 0.5px 2px;
+          border-radius: 2px;
+          letter-spacing: 0.2px;
           display: inline-block;
           box-shadow: 0 1px 2px rgba(79, 70, 229, 0.4);
-          line-height: 1.1;
+          line-height: 1;
           vertical-align: middle;
+          white-space: nowrap;
+          flex-shrink: 0;
         }
       }
     }
   }
 }
+
+/* Responsive compact scaling for smaller displays (e.g. 1366x768 or 125% OS scaling) */
+@media (max-width: 1280px) {
+  .replay-chain-table {
+    font-size: 11.5px !important;
+
+    th, td {
+      padding: 2px 2px !important;
+    }
+
+    .super-header-row th {
+      font-size: 11px !important;
+      padding: 3px 2px !important;
+    }
+
+    .column-header-row th {
+      font-size: 10.5px !important;
+      padding: 3px 2px !important;
+      top: 23px !important;
+    }
+
+    .td-num {
+      font-size: 11.5px !important;
+      padding: 2px 2px !important;
+    }
+
+    .positive-val, &.positive-val,
+    .negative-val, &.negative-val {
+      font-size: 11.5px !important;
+    }
+
+    .ltp-cell .ltp-link {
+      font-size: 11.5px !important;
+    }
+
+    .td-strike-center {
+      padding: 2px 2px !important;
+
+      .strike-cell-wrap {
+        gap: 2px;
+
+        .strike-link {
+          font-size: 12px !important;
+        }
+
+        .atm-tag {
+          font-size: 7.5px;
+          padding: 0.5px 2px;
+        }
+      }
+    }
+
+    .cell-val-pct-wrap {
+      gap: 1.5px;
+
+      .cell-main-val {
+        font-size: 11.5px !important;
+      }
+
+      .pct-delta-badge {
+        font-size: 7.5px;
+        padding: 0 1.5px;
+      }
+    }
+  }
+}
+
 /* Animations */
 @keyframes pulseDot {
   0% {

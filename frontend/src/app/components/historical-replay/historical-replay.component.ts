@@ -129,7 +129,7 @@ export class HistoricalReplayComponent implements OnInit, OnDestroy {
   startTime = signal<string>('09:15');
   endTime = signal<string>('15:30');
   timeFrame = signal<number>(1); // 1, 3, 5 minutes
-  strikeRange = signal<number>(10); // strikes around ATM to display
+  strikeRange = signal<number>(15); // strikes around ATM to display
 
   // Auto-Refresh State Signals
   autoRefreshEnabled = signal<boolean>(true);
@@ -765,8 +765,9 @@ export class HistoricalReplayComponent implements OnInit, OnDestroy {
 
   formatStrikePrice(strike: number): string {
     if (!strike && strike !== 0) return '-';
+    const hasDecimals = strike % 1 !== 0;
     return Number(strike).toLocaleString('en-IN', {
-      minimumFractionDigits: 2,
+      minimumFractionDigits: hasDecimals ? 2 : 0,
       maximumFractionDigits: 2,
     });
   }
