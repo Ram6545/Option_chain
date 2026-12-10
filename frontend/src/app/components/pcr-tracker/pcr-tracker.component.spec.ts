@@ -184,6 +184,17 @@ describe('PCRTrackerComponent', () => {
       expect(component.formatPrice(22680.5)).toBe('22,680.50');
       expect(component.formatPrice(null)).toBe('0.00');
     });
+
+    it('should format OI distribution tooltip time in IST from lastUpdated or interval timestamp', () => {
+      component.pcrData.set(mockPCRResponse);
+      expect(component.getOIDistributionTimeLabel()).toBe('15:30 IST');
+
+      component.pcrData.set({
+        ...mockPCRResponse,
+        lastUpdated: null,
+      });
+      expect(component.getOIDistributionTimeLabel()).toBe('09:17 IST');
+    });
   });
 
   describe('Sentiment and Thresholds', () => {

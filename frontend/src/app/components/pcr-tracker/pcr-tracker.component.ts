@@ -803,6 +803,7 @@ export class PCRTrackerComponent implements OnInit, AfterViewInit, OnDestroy {
     const labels = dist.map((d) => `${d.strikePrice}${d.isAtm ? ' (ATM)' : ''}`);
     const putChanges = dist.map((d) => d.putChangeOI);
     const callChanges = dist.map((d) => d.callChangeOI);
+    const tooltipTime = this.getOIDistributionTimeLabel();
 
     const ctx = this.oiChangeCanvas.nativeElement.getContext('2d');
     if (!ctx) return;
@@ -815,13 +816,13 @@ export class PCRTrackerComponent implements OnInit, AfterViewInit, OnDestroy {
           {
             label: 'Put OI Change (Bullish addition when positive)',
             data: putChanges,
-            backgroundColor: '#10b981',
+            backgroundColor: '#ef4444',
             borderRadius: 3,
           },
           {
             label: 'Call OI Change (Bearish addition when positive)',
             data: callChanges,
-            backgroundColor: '#ef4444',
+            backgroundColor: '#10b981',
             borderRadius: 3,
           },
         ],
@@ -837,7 +838,9 @@ export class PCRTrackerComponent implements OnInit, AfterViewInit, OnDestroy {
           },
           tooltip: {
             callbacks: {
+              afterTitle: () => (tooltipTime ? [`Time: ${tooltipTime}`] : []),
               afterBody: (items) => {
+                if (!items.length) return [];
                 const idx = items[0].dataIndex;
                 const strikeObj = dist[idx];
                 return [
@@ -880,6 +883,30 @@ export class PCRTrackerComponent implements OnInit, AfterViewInit, OnDestroy {
   // =========================================================================
   // Formatting Utilities
   // =========================================================================
+
+  /**
+   * Format the snapshot time shown in Chart D's hover tooltip.
+   */
+  getOIDistributionTimeLabel(): string | null {
+    const intervals = this.intervals();
+    const latestInterval = intervals.length > 0 ? intervals[intervals.length - 1] : null;
+    const rawTime = this.pcrData()?.lastUpdated || latestInterval?.fullTimestamp;
+
+    if (rawTime) {
+      const parsed = new Date(rawTime);
+      if (!isNaN(parsed.getTime())) {
+        const istTime = parsed.toLocaleTimeString('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+        });
+        return `${istTime} IST`;
+      }
+    }
+
+    return latestInterval?.timestamp ? `${latestInterval.timestamp} IST` : null;
+  }
 
   formatOI(val: number | undefined | null): string {
     if (val === null || val === undefined) return '0';

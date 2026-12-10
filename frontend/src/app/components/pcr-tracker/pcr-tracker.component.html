@@ -217,16 +217,12 @@
     <div class="summary-card card-put-oi">
       <div class="card-top-row">
         <span class="card-label">TOTAL PUT OI</span>
-        <span
-          class="badge-pill"
-          [class.positive]="(summary()?.totalPutOIChange || 0) > 0"
-          [class.negative]="(summary()?.totalPutOIChange || 0) < 0"
-        >
+        <span class="badge-pill negative">
           {{ (summary()?.totalPutOIChange || 0) > 0 ? '+' : '' }}{{ formatOI(summary()?.totalPutOIChange) }}
         </span>
       </div>
       <div class="card-bottom-row">
-        <span class="primary-metric text-green">{{ formatOI(summary()?.totalPutOI) }}</span>
+        <span class="primary-metric text-red">{{ formatOI(summary()?.totalPutOI) }}</span>
         <span class="metric-subtitle">Floor Support</span>
       </div>
     </div>
@@ -235,16 +231,12 @@
     <div class="summary-card card-call-oi">
       <div class="card-top-row">
         <span class="card-label">TOTAL CALL OI</span>
-        <span
-          class="badge-pill"
-          [class.negative]="(summary()?.totalCallOIChange || 0) > 0"
-          [class.positive]="(summary()?.totalCallOIChange || 0) < 0"
-        >
+        <span class="badge-pill positive">
           {{ (summary()?.totalCallOIChange || 0) > 0 ? '+' : '' }}{{ formatOI(summary()?.totalCallOIChange) }}
         </span>
       </div>
       <div class="card-bottom-row">
-        <span class="primary-metric text-red">{{ formatOI(summary()?.totalCallOI) }}</span>
+        <span class="primary-metric text-green">{{ formatOI(summary()?.totalCallOI) }}</span>
         <span class="metric-subtitle">Ceiling Resistance</span>
       </div>
     </div>
@@ -535,12 +527,12 @@
             <td class="text-right font-mono" [class.text-green]="row.spotChange > 0" [class.text-red]="row.spotChange < 0">
               {{ row.spotChange > 0 ? '+' : '' }}{{ row.spotChange.toFixed(2) }}
             </td>
-            <td class="text-right font-mono text-green">{{ formatOI(row.putOI) }}</td>
-            <td class="text-right font-mono text-red">{{ formatOI(row.callOI) }}</td>
-            <td class="text-right font-mono" [class.text-green]="row.putOIChange > 0" [class.text-red]="row.putOIChange < 0">
+            <td class="text-right font-mono text-red">{{ formatOI(row.putOI) }}</td>
+            <td class="text-right font-mono text-green">{{ formatOI(row.callOI) }}</td>
+            <td class="text-right font-mono text-red">
               {{ row.putOIChange > 0 ? '+' : '' }}{{ formatOI(row.putOIChange) }}
             </td>
-            <td class="text-right font-mono" [class.text-red]="row.callOIChange > 0" [class.text-green]="row.callOIChange < 0">
+            <td class="text-right font-mono text-green">
               {{ row.callOIChange > 0 ? '+' : '' }}{{ formatOI(row.callOIChange) }}
             </td>
             <td class="text-center font-mono font-bold pcr-val-cell">
